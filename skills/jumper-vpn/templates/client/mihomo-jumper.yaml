@@ -1,0 +1,540 @@
+# Jumper — Hardened Mihomo / Clash Verge Rev Profile (macOS)
+# - Default-residential MATCH: ALL unknown overseas domains/IPs (incl. Claude/Codex/Antigravity/third-party SDKs) lock to LA Residential IP (192.0.2.30).
+# - Defense-in-depth: Claude Desktop & Claude Code CLI processes ALSO explicitly matched above streaming/dev rules.
+# - High-volume streaming/social & dev/package/container/model downloads route to Singapore (preserving residential quota).
+# - rule-providers fetch via 🇸🇬 新加坡入口组 so macOS pf kill-switch never blocks .mrs refresh.
+# - Optional strict mode-immune CLI port: 127.0.0.1:17890 (vault-mixed).
+
+mixed-port: 7890
+allow-lan: false
+mode: rule
+log-level: warning
+find-process-mode: strict
+unified-delay: true
+tcp-concurrent: true
+ipv6: true
+
+listeners:
+  - name: vault-mixed
+    type: mixed
+    port: 17890
+    listen: 127.0.0.1
+    udp: false
+    proxy: "🏦 受保护通道(纯住宅)"
+
+tun:
+  enable: true
+  stack: mixed
+  auto-route: true
+  auto-detect-interface: true
+  strict-route: true
+  dns-hijack: ["any:53", "tcp://any:53"]
+
+sniffer:
+  enable: true
+  force-dns-mapping: true
+  parse-pure-ip: true
+  sniff:
+    TLS: { ports: [443, 8443, 10443] }
+    HTTP: { ports: [80, 8080-8880] }
+    QUIC: { ports: [443] }
+
+dns:
+  enable: true
+  ipv6: false
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  fake-ip-filter:
+    - "*.lan"
+    - "*.local"
+    - "*.home.arpa"
+    - "localhost"
+    - "time.*.com"
+    - "ntp.*.com"
+    - "+.snssdk.com"
+    - "+.ctobsnssdk.com"
+    - "+.ttdns1.com"
+    - "+.ttdns2.com"
+    - "+.bytelb.com"
+    - "+.byteicdn.com"
+    - "+.byteair.com"
+    - "+.bytevcloudapi.com"
+    - "+.vcloudapi.com"
+    - "+.ttwebview.com"
+    - "+.toutiaopage.com"
+    - "+.doubaoapps.com"
+    - "+.zijiedj.com"
+    - "+.ibdxiguaimg.com"
+    - "+.ibdxiguastatic.com"
+    - "+.vecdnlb.com"
+    - "+.volcenginapi.com"
+    - "+.byteactivity13.com"
+    - "+.byteactivity14.com"
+    - "+.byteactivity15.com"
+    - "+.byteactivity16.com"
+    - "+.byte7bw.net"
+    - "+.bytegqpo.net"
+    - "+.byteq5k.com"
+    - "+.tiapi.net"
+    - "+.fengkongcloud.com"
+    - "+.amap.net"
+    - "rule-set:cn_domain"
+  proxy-server-nameserver:
+    - https://223.5.5.5/dns-query
+    - https://1.12.12.12/dns-query
+  nameserver:
+    - https://223.5.5.5/dns-query
+    - https://1.12.12.12/dns-query
+  nameserver-policy:
+    "rule-set:cn_domain":
+      - https://223.5.5.5/dns-query
+      - https://1.12.12.12/dns-query
+    "rule-set:anthropic_domain,paypal_domain":
+      - https://1.1.1.1/dns-query#🏦 受保护通道(纯住宅)
+    "rule-set:geolocation_not_cn":
+      - https://1.1.1.1/dns-query#🏦 受保护通道(纯住宅)
+      - https://dns.google/dns-query#🏦 受保护通道(纯住宅)
+
+proxies:
+  # ==== A. 受保护通道（100% 物理锁定洛杉矶双 ISP 住宅 IP 192.0.2.30，无 direct 出站） ====
+  - name: "🏦 VAULT-1Hop-Hy2 (LA)"
+    type: hysteria2
+    server: 198.51.100.10
+    port: 8443
+    password: <LA_VAULT_HY2_PASSWORD>
+    obfs: salamander
+    obfs-password: <LA_VAULT_HY2_SALAMANDER_PASSWORD>
+    sni: la.example.com
+
+  - name: "🛡️ VAULT-2Hop-via-SG (SG→LA)"
+    type: vless
+    server: 198.51.100.10
+    port: 443
+    uuid: 00000000-0000-4000-8000-000000000001
+    network: tcp
+    tls: true
+    udp: true
+    flow: xtls-rprx-vision
+    servername: www.apple.com
+    client-fingerprint: chrome
+    reality-opts:
+      public-key: <LA_VAULT_REALITY_PUBLIC_KEY>
+      short-id: 11111111
+    dialer-proxy: "🇸🇬 新加坡入口组"
+
+  - name: "🏦 VAULT-1Hop-REALITY (LA)"
+    type: vless
+    server: 198.51.100.10
+    port: 443
+    uuid: 00000000-0000-4000-8000-000000000001
+    network: tcp
+    tls: true
+    udp: true
+    flow: xtls-rprx-vision
+    servername: www.apple.com
+    client-fingerprint: chrome
+    reality-opts:
+      public-key: <LA_VAULT_REALITY_PUBLIC_KEY>
+      short-id: 11111111
+
+  # ==== B. 日常通道（GCP 入口大流量，绝不触碰住宅 IP） ====
+  - name: "🇺🇸 DAILY-2Hop-via-SG (SG→LA)"
+    type: vless
+    server: 198.51.100.10
+    port: 10443
+    uuid: 00000000-0000-4000-8000-000000000002
+    network: tcp
+    tls: true
+    udp: true
+    flow: xtls-rprx-vision
+    servername: www.apple.com
+    client-fingerprint: chrome
+    reality-opts:
+      public-key: <LA_DAILY_REALITY_PUBLIC_KEY>
+      short-id: 22222222
+    dialer-proxy: "🇸🇬 新加坡入口组"
+
+  - name: "🇺🇸 DAILY-1Hop-REALITY (LA)"
+    type: vless
+    server: 198.51.100.10
+    port: 10443
+    uuid: 00000000-0000-4000-8000-000000000002
+    network: tcp
+    tls: true
+    udp: true
+    flow: xtls-rprx-vision
+    servername: www.apple.com
+    client-fingerprint: chrome
+    reality-opts:
+      public-key: <LA_DAILY_REALITY_PUBLIC_KEY>
+      short-id: 22222222
+
+  - name: "🇸🇬 SG-REALITY"
+    type: vless
+    server: 203.0.113.20
+    port: 443
+    uuid: 00000000-0000-4000-8000-000000000003
+    network: tcp
+    tls: true
+    udp: true
+    flow: xtls-rprx-vision
+    servername: www.apple.com
+    client-fingerprint: chrome
+    reality-opts:
+      public-key: <SG_REALITY_PUBLIC_KEY>
+      short-id: 33333333
+
+  - name: "🇸🇬 SG-Hy2"
+    type: hysteria2
+    server: 203.0.113.20
+    port: 8443
+    password: <SG_HY2_PASSWORD>
+    obfs: salamander
+    obfs-password: <SG_HY2_SALAMANDER_PASSWORD>
+    sni: sg.example.com
+
+proxy-groups:
+  - name: "🏦 受保护通道(纯住宅)"
+    type: select
+    proxies:
+      - "⚡ 住宅自动容灾"
+      - "🏦 VAULT-1Hop-Hy2 (LA)"
+      - "🛡️ VAULT-2Hop-via-SG (SG→LA)"
+      - "🏦 VAULT-1Hop-REALITY (LA)"
+
+  # 采用 fallback（Hy2 UDP 优先）而非 url-test：避免晚高峰移动 TCP 丢包时单包延迟虚低把流量从 Hy2 骗切到丢包 TCP
+  - name: "⚡ 住宅自动容灾"
+    type: fallback
+    url: https://check.example.com/verify-res-ip
+    expected-status: 204
+    interval: 60
+    lazy: true
+    proxies:
+      - "🏦 VAULT-1Hop-Hy2 (LA)"
+      - "🛡️ VAULT-2Hop-via-SG (SG→LA)"
+      - "🏦 VAULT-1Hop-REALITY (LA)"
+
+  - name: "🎬 流媒体与大流量"
+    type: select
+    proxies:
+      - "🇸🇬 新加坡入口组"
+      - "🌐 日常美区组"
+      - "🏦 受保护通道(纯住宅)"
+
+  - name: "⚡ 亚太开发高速"
+    type: select
+    proxies:
+      - "🇸🇬 新加坡入口组"
+      - "🌐 日常美区组"
+
+  - name: "🌐 日常美区组"
+    type: select
+    proxies:
+      - "⚡ 日常美区自动容灾"
+      - "🇺🇸 DAILY-2Hop-via-SG (SG→LA)"
+      - "🇺🇸 DAILY-1Hop-REALITY (LA)"
+      - "🇸🇬 新加坡入口组"
+
+  - name: "⚡ 日常美区自动容灾"
+    type: fallback
+    url: https://www.gstatic.com/generate_204
+    interval: 90
+    lazy: true
+    proxies:
+      - "🇺🇸 DAILY-2Hop-via-SG (SG→LA)"
+      - "🇺🇸 DAILY-1Hop-REALITY (LA)"
+
+  - name: "🇸🇬 新加坡入口组"
+    type: select
+    proxies:
+      - "⚡ 新加坡自动容灾"
+      - "🇸🇬 SG-Hy2"
+      - "🇸🇬 SG-REALITY"
+
+  - name: "⚡ 新加坡自动容灾"
+    type: fallback
+    url: https://www.gstatic.com/generate_204
+    interval: 60
+    lazy: true
+    proxies:
+      - "🇸🇬 SG-Hy2"
+      - "🇸🇬 SG-REALITY"
+
+rule-providers:
+  anthropic_domain:
+    type: http
+    behavior: domain
+    format: mrs
+    url: "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@8600f4938937951c63ab77764e067cc0254ba858/geo/geosite/anthropic.mrs"
+    interval: 86400
+    proxy: "🇸🇬 新加坡入口组"
+  paypal_domain:
+    type: http
+    behavior: domain
+    format: mrs
+    url: "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@8600f4938937951c63ab77764e067cc0254ba858/geo/geosite/paypal.mrs"
+    interval: 86400
+    proxy: "🇸🇬 新加坡入口组"
+  cn_domain:
+    type: http
+    behavior: domain
+    format: mrs
+    url: "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@8600f4938937951c63ab77764e067cc0254ba858/geo/geosite/cn.mrs"
+    interval: 86400
+    proxy: "🇸🇬 新加坡入口组"
+  cn_ip:
+    type: http
+    behavior: ipcidr
+    format: mrs
+    url: "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@8600f4938937951c63ab77764e067cc0254ba858/geo/geoip/cn.mrs"
+    interval: 86400
+    proxy: "🇸🇬 新加坡入口组"
+  github_domain:
+    type: http
+    behavior: domain
+    format: mrs
+    url: "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@8600f4938937951c63ab77764e067cc0254ba858/geo/geosite/github.mrs"
+    interval: 86400
+    proxy: "🇸🇬 新加坡入口组"
+  youtube_domain:
+    type: http
+    behavior: domain
+    format: mrs
+    url: "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@8600f4938937951c63ab77764e067cc0254ba858/geo/geosite/youtube.mrs"
+    interval: 86400
+    proxy: "🇸🇬 新加坡入口组"
+  twitter_domain:
+    type: http
+    behavior: domain
+    format: mrs
+    url: "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@8600f4938937951c63ab77764e067cc0254ba858/geo/geosite/twitter.mrs"
+    interval: 86400
+    proxy: "🇸🇬 新加坡入口组"
+  telegram_domain:
+    type: http
+    behavior: domain
+    format: mrs
+    url: "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@8600f4938937951c63ab77764e067cc0254ba858/geo/geosite/telegram.mrs"
+    interval: 86400
+    proxy: "🇸🇬 新加坡入口组"
+  telegram_ip:
+    type: http
+    behavior: ipcidr
+    format: mrs
+    url: "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@8600f4938937951c63ab77764e067cc0254ba858/geo/geoip/telegram.mrs"
+    interval: 86400
+    proxy: "🇸🇬 新加坡入口组"
+  geolocation_not_cn:
+    type: http
+    behavior: domain
+    format: mrs
+    url: "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@8600f4938937951c63ab77764e067cc0254ba858/geo/geosite/geolocation-!cn.mrs"
+    interval: 86400
+    proxy: "🇸🇬 新加坡入口组"
+
+rules:
+  # 1. 可选物理强锁端口 (127.0.0.1:17890)
+  - IN-NAME,vault-mixed,🏦 受保护通道(纯住宅)
+
+  # 静态本机回环与内网直连（不依赖任何远程规则集）
+  - DOMAIN,localhost,DIRECT
+  - DOMAIN-SUFFIX,local,DIRECT
+  - DOMAIN-SUFFIX,lan,DIRECT
+  - DOMAIN-SUFFIX,home.arpa,DIRECT
+  - IP-CIDR,127.0.0.0/8,DIRECT,no-resolve
+  - IP-CIDR,10.0.0.0/8,DIRECT,no-resolve
+  - IP-CIDR,172.16.0.0/12,DIRECT,no-resolve
+  - IP-CIDR,192.168.0.0/16,DIRECT,no-resolve
+  - IP-CIDR,100.64.0.0/10,DIRECT,no-resolve
+  - IP-CIDR,169.254.0.0/16,DIRECT,no-resolve
+  - IP-CIDR6,::1/128,DIRECT,no-resolve
+
+  # 3. Claude Desktop 客户端 + Claude Code CLI 进程级 100% 强制走洛杉矶住宅 IP
+  - PROCESS-PATH-REGEX,/Applications/Claude\.app/,🏦 受保护通道(纯住宅)
+  - PROCESS-PATH-REGEX,/Library/Application Support/Claude/,🏦 受保护通道(纯住宅)
+  - PROCESS-NAME,claude,🏦 受保护通道(纯住宅)
+  - PROCESS-NAME,Claude,🏦 受保护通道(纯住宅)
+  - PROCESS-NAME,Claude Helper,🏦 受保护通道(纯住宅)
+  - PROCESS-NAME,Claude Helper (Renderer),🏦 受保护通道(纯住宅)
+  - PROCESS-NAME,Claude Helper (GPU),🏦 受保护通道(纯住宅)
+  - PROCESS-NAME,Claude Helper (Plugin),🏦 受保护通道(纯住宅)
+
+  # Anthropic / Claude + Turnstile（硬锁洛杉矶住宅 IP）
+  - DOMAIN-SUFFIX,anthropic.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,claude.ai,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,claude.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,clau.de,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,claude.site,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,claudeusercontent.com,🏦 受保护通道(纯住宅)
+  - DOMAIN,challenges.cloudflare.com,🏦 受保护通道(纯住宅)
+
+  # 美区银行 / 券商 / PayPal / 跨境支付 / 报税（硬锁洛杉矶住宅 IP）
+  - DOMAIN-SUFFIX,paypal.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,paypal.me,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,paypalobjects.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,venmo.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,stripe.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,wise.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,transferwise.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,plaid.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,remitly.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,payoneer.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,chase.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,jpmorgan.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,jpmorganchase.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,bankofamerica.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,bofa.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,citi.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,citibank.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,wellsfargo.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,capitalone.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,americanexpress.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,amex.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,usbank.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,hsbc.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,mercury.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,brex.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,discover.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,sofi.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,marcus.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,schwab.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,fidelity.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,vanguard.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,interactivebrokers.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,ibkr.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,robinhood.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,webull.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,moomoo.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,firstrade.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,etrade.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,coinbase.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,kraken.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,irs.gov,🏦 受保护通道(纯住宅)
+  - RULE-SET,anthropic_domain,🏦 受保护通道(纯住宅)
+  - RULE-SET,paypal_domain,🏦 受保护通道(纯住宅)
+
+  # 流媒体与高频社交大流量（默认走新加坡，含完整 API/图片/视频 CDN 与 Telegram DC IP；Hulu 留美区；移动端亦可直接手选纯住宅）
+  - RULE-SET,youtube_domain,🎬 流媒体与大流量
+  - DOMAIN,youtubei.googleapis.com,🎬 流媒体与大流量
+  - DOMAIN,youtube.googleapis.com,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,youtube.com,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,youtu.be,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,yt.be,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,googlevideo.com,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,ytimg.com,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,ggpht.com,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,gvt1.com,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,gvt2.com,🎬 流媒体与大流量
+  - RULE-SET,twitter_domain,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,x.com,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,twitter.com,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,twimg.com,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,t.co,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,instagram.com,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,cdninstagram.com,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,threads.net,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,fbcdn.net,🎬 流媒体与大流量
+  - RULE-SET,telegram_domain,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,t.me,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,telegram.org,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,tdesktop.com,🎬 流媒体与大流量
+  - RULE-SET,telegram_ip,🎬 流媒体与大流量,no-resolve
+  - DOMAIN-SUFFIX,reddit.com,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,redd.it,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,redditmedia.com,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,redditstatic.com,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,discord.com,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,discord.gg,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,discordapp.com,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,discordapp.net,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,discord.media,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,spotify.com,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,scdn.co,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,spotifycdn.com,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,netflix.com,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,nflxvideo.net,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,twitch.tv,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,disneyplus.com,🎬 流媒体与大流量
+  - DOMAIN-SUFFIX,vimeo.com,🎬 流媒体与大流量
+
+  # 高流量开发下载/包源/容器镜像/开源模型权重/游戏下载（走新加坡不抢住宅配额；Claude 自身进程已在上方优先锁定住宅 IP）
+  - RULE-SET,github_domain,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,githubusercontent.com,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,githubassets.com,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,ghcr.io,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,brew.sh,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,npmjs.org,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,npmjs.com,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,yarnpkg.com,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,pnpm.io,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,pypi.org,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,pythonhosted.org,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,astral.sh,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,crates.io,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,rust-lang.org,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,golang.org,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,maven.org,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,gradle.org,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,rubygems.org,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,nuget.org,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,packagist.org,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,cocoapods.org,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,swift.org,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,nodejs.org,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,python.org,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,docker.io,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,docker.com,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,gcr.io,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,pkg.dev,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,quay.io,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,k8s.io,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,ubuntu.com,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,debian.org,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,alpinelinux.org,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,archlinux.org,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,fedoraproject.org,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,huggingface.co,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,hf.co,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,ollama.com,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,ollama.ai,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,jsdelivr.net,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,unpkg.com,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,cdnjs.cloudflare.com,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,steampowered.com,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,steamcontent.com,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,steamstatic.com,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,epicgames.com,⚡ 亚太开发高速
+  # 补齐 MetaCubeX cn.mrs 漏收的国内核心域名（抖音评论/API snssdk.com 等）
+  - DOMAIN-SUFFIX,snssdk.com,DIRECT
+  - DOMAIN-SUFFIX,ctobsnssdk.com,DIRECT
+  - DOMAIN-SUFFIX,ttdns1.com,DIRECT
+  - DOMAIN-SUFFIX,ttdns2.com,DIRECT
+  - DOMAIN-SUFFIX,bytelb.com,DIRECT
+  - DOMAIN-SUFFIX,byteicdn.com,DIRECT
+  - DOMAIN-SUFFIX,byteair.com,DIRECT
+  - DOMAIN-SUFFIX,bytevcloudapi.com,DIRECT
+  - DOMAIN-SUFFIX,vcloudapi.com,DIRECT
+  - DOMAIN-SUFFIX,ttwebview.com,DIRECT
+  - DOMAIN-SUFFIX,toutiaopage.com,DIRECT
+  - DOMAIN-SUFFIX,doubaoapps.com,DIRECT
+  - DOMAIN-SUFFIX,zijiedj.com,DIRECT
+  - DOMAIN-SUFFIX,ibdxiguaimg.com,DIRECT
+  - DOMAIN-SUFFIX,ibdxiguastatic.com,DIRECT
+  - DOMAIN-SUFFIX,vecdnlb.com,DIRECT
+  - DOMAIN-SUFFIX,volcenginapi.com,DIRECT
+  - DOMAIN-SUFFIX,byteactivity13.com,DIRECT
+  - DOMAIN-SUFFIX,byteactivity14.com,DIRECT
+  - DOMAIN-SUFFIX,byteactivity15.com,DIRECT
+  - DOMAIN-SUFFIX,byteactivity16.com,DIRECT
+  - DOMAIN-SUFFIX,byte7bw.net,DIRECT
+  - DOMAIN-SUFFIX,bytegqpo.net,DIRECT
+  - DOMAIN-SUFFIX,byteq5k.com,DIRECT
+  - DOMAIN-SUFFIX,tiapi.net,DIRECT
+  - DOMAIN-SUFFIX,fengkongcloud.com,DIRECT
+  - DOMAIN-SUFFIX,amap.net,DIRECT
+  - RULE-SET,cn_domain,DIRECT
+  - RULE-SET,cn_ip,DIRECT,no-resolve
+  # 放行中国大陆原生 IPv6（抖音等 HTTPDNS 2409::/16），但显式丢弃一切海外 IPv6 防止绕过代理或直连泄漏
+  - IP-CIDR6,::/0,REJECT,no-resolve
+  # 桌面端与移动端拉齐：其余一切海外未知域名/IP/第三方风控 SDK 全部锁死洛杉矶住宅 IP，杜绝混进机房 IP
+  - MATCH,🏦 受保护通道(纯住宅)

@@ -1,0 +1,17 @@
+# Secrets & rendered credentials (NEVER commit)
+.secrets.env
+/secrets/
+*.pem
+*.key
+id_ed25519*
+
+# Rendered workspace client profiles containing real node credentials
+# (Anchored to repo root so skills/jumper-vpn/templates/client/ stays tracked)
+/client/
+
+# Local metrics & temp files
+/data/
+/tmp/
+__pycache__/
+*.pyc
+.DS_Store

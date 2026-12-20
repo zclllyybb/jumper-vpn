@@ -1,0 +1,41 @@
+# Jumper — macOS Fail-Closed PF Kill-Switch Anchor
+# Mounted BEFORE anchor "com.apple/*" in /etc/pf.conf.
+# - Allowed packets are tagged WITHOUT `quick` so com.apple/* (AirDrop / Application Firewall) still sees them.
+# - Unauthorized plain DNS (53), DoT (853), non-link-local ICMPv6, and ALL non-LAN/non-CN/non-Jumper outbound
+#   packets leaving physical NICs are immediately rejected with `block return out quick` BEFORE com.apple/*.
+
+table <lan_v4> const { \
+  10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, \
+  100.64.0.0/10, 169.254.0.0/16, 224.0.0.0/4, 255.255.255.255/32 \
+}
+table <lan_v6> const { fe80::/10, fc00::/7, ff00::/8 }
+table <cn_v4> persist file "/etc/pf.anchors/jumper/cn_v4.txt"
+table <cn_v6> persist file "/etc/pf.anchors/jumper/cn_v6.txt"
+
+# 1. Local loopback, Apple P2P, and inner TUN interfaces (incl. Clash Verge Rev utun1024) -> JUMPER_LOCAL
+pass out on lo0 all no state tag JUMPER_LOCAL
+pass out on { awdl0, llw0, ap1, anpi0, anpi1 } all no state tag JUMPER_LOCAL
+pass out on { utun0, utun1, utun2, utun3, utun4, utun5, utun6, utun7, utun8, utun9, utun10, utun11, utun12, utun13, utun14, utun15, utun16, utun17, utun18, utun19, utun20, utun21, utun22, utun23, utun24, utun25, utun26, utun27, utun28, utun29, utun30, utun31, utun1024, utun1025, utun1026, utun1027, utun1028, utun1029, utun1030, utun1031 } all no state tag JUMPER_LOCAL
+
+# 2. Block ALL unauthorized plain DNS (53) and DoT (853) leaving physical NICs
+block return out quick inet proto { tcp, udp } to any port { 53, 853 } ! tagged JUMPER_LOCAL
+block return out quick inet6 proto { tcp, udp } to any port { 53, 853 } ! tagged JUMPER_LOCAL
+
+# 3. Physical NIC outbound allowlist -> JUMPER_OK (no quick, so allowed traffic still flows to com.apple/*)
+pass out inet proto tcp to 198.51.100.10 port { 443, 10443 } ! tagged JUMPER_LOCAL keep state tag JUMPER_OK
+pass out inet proto udp to 198.51.100.10 port 8443 ! tagged JUMPER_LOCAL keep state tag JUMPER_OK
+pass out inet proto tcp to 203.0.113.20 port 443 ! tagged JUMPER_LOCAL keep state tag JUMPER_OK
+pass out inet proto udp to 203.0.113.20 port 8443 ! tagged JUMPER_LOCAL keep state tag JUMPER_OK
+pass out inet proto udp from any port 68 to any port 67 ! tagged JUMPER_LOCAL keep state tag JUMPER_OK
+pass out inet to <lan_v4> ! tagged JUMPER_LOCAL keep state tag JUMPER_OK
+pass out inet to <cn_v4> ! tagged JUMPER_LOCAL keep state tag JUMPER_OK
+pass out inet6 to <lan_v6> ! tagged JUMPER_LOCAL keep state tag JUMPER_OK
+pass out inet6 to <cn_v6> ! tagged JUMPER_LOCAL keep state tag JUMPER_OK
+pass out inet6 proto ipv6-icmp to <lan_v6> icmp6-type { routersol, routeradv, neighbrsol, neighbradv } ! tagged JUMPER_LOCAL keep state tag JUMPER_OK
+
+# 4. Promote JUMPER_LOCAL -> JUMPER_OK (preserving no state, no quick)
+pass out all tagged JUMPER_LOCAL no state tag JUMPER_OK
+
+# 5. FAIL-CLOSED: Reject all untagged outbound IPv4/IPv6 BEFORE com.apple/*
+block return out quick inet ! tagged JUMPER_OK
+block return out quick inet6 ! tagged JUMPER_OK

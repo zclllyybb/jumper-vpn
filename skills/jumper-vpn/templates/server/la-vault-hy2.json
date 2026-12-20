@@ -1,0 +1,69 @@
+{
+  "log": {
+    "level": "warn",
+    "timestamp": true
+  },
+  "certificate_providers": [
+    {
+      "type": "acme",
+      "tag": "acme-cf",
+      "domain": [
+        "la.example.com"
+      ],
+      "email": "you@example.com",
+      "dns01_challenge": {
+        "provider": "cloudflare",
+        "api_token": "<YOUR_CLOUDFLARE_API_TOKEN>"
+      }
+    }
+  ],
+  "inbounds": [
+    {
+      "type": "hysteria2",
+      "tag": "vault-hy2-in",
+      "listen": "0.0.0.0",
+      "listen_port": 8443,
+      "users": [
+        {
+          "password": "<LA_VAULT_HY2_PASSWORD>"
+        }
+      ],
+      "obfs": {
+        "type": "salamander",
+        "password": "<LA_VAULT_HY2_SALAMANDER_PASSWORD>"
+      },
+      "masquerade": "https://www.bing.com",
+      "tls": {
+        "enabled": true,
+        "server_name": "la.example.com",
+        "certificate_provider": "acme-cf"
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "type": "shadowsocks",
+      "tag": "la-residential-isp",
+      "server": "192.0.2.30",
+      "server_port": 28443,
+      "method": "2022-blake3-aes-128-gcm",
+      "password": "<BASE64_16BYTE_PSK>"
+    }
+  ],
+  "route": {
+    "final": "la-residential-isp",
+    "rules": [
+      {
+        "action": "sniff"
+      },
+      {
+        "protocol": "bittorrent",
+        "action": "reject"
+      },
+      {
+        "ip_version": 6,
+        "action": "reject"
+      }
+    ]
+  }
+}

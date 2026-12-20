@@ -1,0 +1,61 @@
+{
+  "log": {
+    "level": "warn",
+    "timestamp": true
+  },
+  "inbounds": [
+    {
+      "type": "vless",
+      "tag": "vault-reality-in",
+      "listen": "0.0.0.0",
+      "listen_port": 443,
+      "users": [
+        {
+          "uuid": "00000000-0000-4000-8000-000000000001",
+          "flow": "xtls-rprx-vision"
+        }
+      ],
+      "tls": {
+        "enabled": true,
+        "server_name": "www.apple.com",
+        "reality": {
+          "enabled": true,
+          "handshake": {
+            "server": "www.apple.com",
+            "server_port": 443
+          },
+          "private_key": "<LA_VAULT_REALITY_PRIVATE_KEY>",
+          "short_id": [
+            "11111111"
+          ]
+        }
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "type": "shadowsocks",
+      "tag": "la-residential-isp",
+      "server": "192.0.2.30",
+      "server_port": 28443,
+      "method": "2022-blake3-aes-128-gcm",
+      "password": "<BASE64_16BYTE_PSK>"
+    }
+  ],
+  "route": {
+    "final": "la-residential-isp",
+    "rules": [
+      {
+        "action": "sniff"
+      },
+      {
+        "protocol": "bittorrent",
+        "action": "reject"
+      },
+      {
+        "ip_version": 6,
+        "action": "reject"
+      }
+    ]
+  }
+}

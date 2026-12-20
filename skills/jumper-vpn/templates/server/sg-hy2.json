@@ -1,0 +1,110 @@
+{
+  "log": {
+    "level": "warn",
+    "timestamp": true
+  },
+  "certificate_providers": [
+    {
+      "type": "acme",
+      "tag": "acme-cf",
+      "domain": [
+        "sg.example.com"
+      ],
+      "email": "you@example.com",
+      "dns01_challenge": {
+        "provider": "cloudflare",
+        "api_token": "<YOUR_CLOUDFLARE_API_TOKEN>"
+      }
+    }
+  ],
+  "inbounds": [
+    {
+      "type": "hysteria2",
+      "tag": "sg-hy2-in",
+      "listen": "0.0.0.0",
+      "listen_port": 8443,
+      "users": [
+        {
+          "password": "<SG_HY2_PASSWORD>"
+        }
+      ],
+      "obfs": {
+        "type": "salamander",
+        "password": "<SG_HY2_SALAMANDER_PASSWORD>"
+      },
+      "masquerade": "https://www.bing.com",
+      "tls": {
+        "enabled": true,
+        "server_name": "sg.example.com",
+        "certificate_provider": "acme-cf"
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "type": "direct",
+      "tag": "direct"
+    }
+  ],
+  "route": {
+    "final": "direct",
+    "rules": [
+      {
+        "action": "sniff"
+      },
+      {
+        "protocol": "bittorrent",
+        "action": "reject"
+      },
+      {
+        "ip_version": 6,
+        "action": "reject"
+      },
+      {
+        "domain_suffix": [
+          "google.internal",
+          "internal",
+          "local",
+          "localhost"
+        ],
+        "action": "reject"
+      },
+      {
+        "ip_is_private": true,
+        "action": "reject"
+      },
+      {
+        "ip_cidr": [
+          "0.0.0.0/8",
+          "10.0.0.0/8",
+          "100.64.0.0/10",
+          "127.0.0.0/8",
+          "169.254.0.0/16",
+          "172.16.0.0/12",
+          "192.168.0.0/16"
+        ],
+        "action": "reject"
+      },
+      {
+        "action": "resolve",
+        "strategy": "ipv4_only"
+      },
+      {
+        "ip_is_private": true,
+        "action": "reject"
+      },
+      {
+        "ip_cidr": [
+          "0.0.0.0/8",
+          "10.0.0.0/8",
+          "100.64.0.0/10",
+          "127.0.0.0/8",
+          "169.254.0.0/16",
+          "172.16.0.0/12",
+          "192.168.0.0/16"
+        ],
+        "action": "reject"
+      }
+    ]
+  }
+}
