@@ -33,6 +33,19 @@ dns:
     - "ntp.*.com"
     - "stun.*.*"
     - "stun.*.*.*"
+    - "updates.cdn-apple.com"
+    - "updates-http.cdn-apple.com"
+    - "swcdn.apple.com"
+    - "swdist.apple.com"
+    - "swscan.apple.com"
+    - "mesu.apple.com"
+    - "oscdn.apple.com"
+    - "appldnld.apple.com"
+    - "osxapps.itunes.apple.com"
+    - "iosapps.itunes.apple.com"
+    - "su.itunes.apple.com"
+    - "download.developer.apple.com"
+    - "+.mzstatic.com"
     - "+.snssdk.com"
     - "+.ctobsnssdk.com"
     - "+.ttdns1.com"
@@ -396,6 +409,21 @@ rules:
   - DOMAIN-SUFFIX,larkplatform.us,💼 国际办公 (Lark)
   - DOMAIN-SUFFIX,larkmeetings.com,💼 国际办公 (Lark)
   - DOMAIN-SUFFIX,usttp.larkoffice.com,💼 国际办公 (Lark)
+
+  # Apple 系统更新 / App Store 国内 CDN 直连加速（国内 DoH 就近解析至运营商 CDN，不消耗住宅配额；保留 gdmf/osrecovery 等海外控制接口走默认策略）
+  - DOMAIN,updates.cdn-apple.com,DIRECT
+  - DOMAIN,updates-http.cdn-apple.com,DIRECT
+  - DOMAIN,swcdn.apple.com,DIRECT
+  - DOMAIN,swdist.apple.com,DIRECT
+  - DOMAIN,swscan.apple.com,DIRECT
+  - DOMAIN,mesu.apple.com,DIRECT
+  - DOMAIN,oscdn.apple.com,DIRECT
+  - DOMAIN,appldnld.apple.com,DIRECT
+  - DOMAIN,osxapps.itunes.apple.com,DIRECT
+  - DOMAIN,iosapps.itunes.apple.com,DIRECT
+  - DOMAIN,su.itunes.apple.com,DIRECT
+  - DOMAIN,download.developer.apple.com,DIRECT
+  - DOMAIN-SUFFIX,mzstatic.com,DIRECT
 
   # 中国大陆直连，其余全部海外流量（含 Claude 任何未知子域/IP）永久锁死纯住宅 IP
   # 补齐 MetaCubeX cn.mrs 漏收的国内核心域名（抖音评论/API snssdk.com 等）

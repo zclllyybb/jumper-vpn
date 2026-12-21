@@ -31,15 +31,16 @@
   5. **`🎬 流媒体与大流量`**：YouTube / X / IG / TG(+DC IP) / Reddit / Discord / Spotify / Netflix / Twitch / Disney+ / Vimeo → 默认 `🇸🇬 新加坡入口组`（可在面板一键切纯住宅）
   6. **`⚡ 亚太开发高速`**：GitHub / Homebrew / npm / PyPI / Docker / Rust / Go / HuggingFace / Ollama / Steam / 公共 JS CDN → 默认 `🇸🇬 新加坡入口组`（保护住宅 1 TB 双向配额）
   7. **`💼 国际办公 (Lark)`**：国际版 Lark 专用域名（`larksuite.com`、`larksuitecdn.com`、`larksuitepkg.com`、`larksuite-us.com`、`larkenterprise.com`、`larkplatform.us`、`larkmeetings.com`、`usttp.larkoffice.com`）→ 默认 `🇸🇬 新加坡入口组`（可在面板切换 `🇺🇸 DAILY-1Hop-REALITY (LA)` 或 `🌐 日常美区组`，不含住宅节点，彻底避免 `cn_domain -> DIRECT` 与 `pf` Kill-Switch 死锁；国内飞书 `feishu.cn` 与普通 `larkoffice.com` 仍走 `DIRECT`）
-  8. **国内直连白名单**：27 个字节跳动/高德补充域名 + `RULE-SET,cn_domain` + `RULE-SET,cn_ip` → `DIRECT`
-  9. **海外 IPv6 强拦**：`IP-CIDR6,::/0,REJECT,no-resolve`
-  10. **默认兜底**：`MATCH,🏦 受保护通道(纯住宅)`（所有未知海外域名、Antigravity、第三方风控 SDK、裸 IPv4 全部锁死纯住宅）
+  8. **Apple 更新 / App Store / Xcode 国内 CDN 下载加速**：12 个精确下载域名（`updates.cdn-apple.com`、`updates-http.cdn-apple.com`、`swcdn.apple.com`、`swdist.apple.com`、`swscan.apple.com`、`mesu.apple.com`、`oscdn.apple.com`、`appldnld.apple.com`、`osxapps.itunes.apple.com`、`iosapps.itunes.apple.com`、`su.itunes.apple.com`、`download.developer.apple.com`）与 `mzstatic.com` 后缀 → `AND((DOMAIN/DOMAIN-SUFFIX), (RULE-SET,cn_ip)),DIRECT` 优先国内 CDN 满速直连（与 `pf <cn_v4>` 同源永不死锁，且左侧域名短路零 DNS 泄漏），若 GSLB 退化到非国内 IP 则自动回退 `⚡ 亚太开发高速`（不烧住宅配额）；海外控制/鉴权接口（`gdmf.apple.com`、`osrecovery.apple.com`、`appleid.apple.com` 等）保持不直连
+  9. **国内直连白名单**：27 个字节跳动/高德补充域名 + `RULE-SET,cn_domain` + `RULE-SET,cn_ip` → `DIRECT`
+  10. **海外 IPv6 强拦**：`IP-CIDR6,::/0,REJECT,no-resolve`
+  11. **默认兜底**：`MATCH,🏦 受保护通道(纯住宅)`（所有未知海外域名、Antigravity、第三方风控 SDK、裸 IPv4 全部锁死纯住宅）
 - **策略组容灾**：`🏦 受保护通道(纯住宅)`、`🇸🇬 新加坡入口组`、`🌐 日常美区组` 均采用 `select` 包装 `type: fallback`（Hy2 优先，断流自动切 TCP，支持随时一键手切）。
-- **DNS 防泄漏与 Clash Verge Merge**：macOS 使用 `fake-ip-filter-mode: rule`，将国际版 Lark 显式置于单标签 NTP 正则与 `cn_domain` 之前返回 `fake-ip`（`nameserver-policy` 同序优先走 `1.1.1.1#💼 国际办公 (Lark)`），国内补充域名与 `cn_domain` 返回 `real-ip` 走 `223.5.5.5` / `1.12.12.12` DoH；Anthropic / PayPal / 其余境外走 `1.1.1.1` / `dns.google` DoH（经 `🏦 受保护通道(纯住宅)`）。因 Clash Verge Rev 2.5.x 的内置 TUN 增强会在顶层 `ipv6: true` 时覆写 `dns.ipv6: true`，需在 Profile 专属 Merge 写入 `dns: { ipv6: false }`。
+- **DNS 防泄漏与 Clash Verge Merge**：macOS 使用 `fake-ip-filter-mode: rule`，将国际版 Lark 显式置于单标签 NTP 正则与 `cn_domain` 之前返回 `fake-ip`（`nameserver-policy` 同序优先走 `1.1.1.1#💼 国际办公 (Lark)`）；Apple 更新/App Store 国内 CDN 域名置于 `rule-set:geolocation_not_cn` 之前走 `223.5.5.5` / `1.12.12.12` DoH 并返回 `real-ip`；国内补充域名与 `cn_domain` 返回 `real-ip` 走 `223.5.5.5` / `1.12.12.12` DoH；Anthropic / PayPal / 其余境外走 `1.1.1.1` / `dns.google` DoH（经 `🏦 受保护通道(纯住宅)`）。因 Clash Verge Rev 2.5.x 的内置 TUN 增强会在顶层 `ipv6: true` 时覆写 `dns.ipv6: true`，需在 Profile 专属 Merge 写入 `dns: { ipv6: false }`。
 
 ### 3.2 iOS / iPadOS Stash 3.6+（[ios-jumper.yaml](../templates/client/ios-jumper.yaml)）
 
-- 与 macOS 采用同一套 `MATCH` 锁死纯住宅模型、显式 OpenAI/Claude/金融域名规则、`💼 国际办公 (Lark)` 独立组与 `Hy2` 优先 `fallback` 策略组；
+- 与 macOS 采用同一套 `MATCH` 锁死纯住宅模型、显式 OpenAI/Claude/金融域名规则、`💼 国际办公 (Lark)` 独立组、Apple 更新/App Store 国内 CDN 直连加速与 `Hy2` 优先 `fallback` 策略组；
 - 3 个住宅节点分别附带 Stash 原生 `benchmark-url: https://check.<DOMAIN>/verify-res-ip`；
 - 去除 macOS 独有的进程规则与开发包源分组，保留 Stash 兼容的经典黑名单 `fake-ip-filter`（国际版 Lark 建议在真机上独立验证）、27 个国内补充域名与 `IP-CIDR6,::/0,REJECT,no-resolve` 顺序。
 

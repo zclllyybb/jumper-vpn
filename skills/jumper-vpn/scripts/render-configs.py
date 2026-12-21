@@ -68,6 +68,29 @@ LARK_RULES = (
     + "\n".join(f"  - DOMAIN-SUFFIX,{d},{LARK_GROUP_NAME}" for d in LARK_DOMAINS)
 )
 
+# Apple OS update & App Store / Xcode large-download CDNs served from Mainland China ISP edges.
+# Single source of truth for macOS (real-ip + CN DoH + AND(cn_ip)->DIRECT with SG fallback for PF safety)
+# and iOS Stash (fake-ip-filter + DIRECT). Control/recovery domains (gdmf/osrecovery/swdownload.apple.com)
+# resolve to non-CN 17.x IPs and are intentionally excluded.
+APPLE_CN_CDN_EXACT_DOMAINS = [
+    "updates.cdn-apple.com",
+    "updates-http.cdn-apple.com",
+    "swcdn.apple.com",
+    "swdist.apple.com",
+    "swscan.apple.com",
+    "mesu.apple.com",
+    "oscdn.apple.com",
+    "appldnld.apple.com",
+    "osxapps.itunes.apple.com",
+    "iosapps.itunes.apple.com",
+    "su.itunes.apple.com",
+    "download.developer.apple.com",
+]
+
+APPLE_CN_CDN_SUFFIX_DOMAINS = [
+    "mzstatic.com",
+]
+
 CN_SUPPLEMENT_DOMAINS = [
     "snssdk.com",
     "ctobsnssdk.com",
@@ -661,6 +684,44 @@ def render_all(
         f'    "+.{d}":\n      - "https://1.1.1.1/dns-query#{LARK_GROUP_NAME}"'
         for d in LARK_DOMAINS
     )
+    apple_cn_cdn_fake_ip_rule_lines = "\n".join(
+        [f"    - DOMAIN,{d},real-ip" for d in APPLE_CN_CDN_EXACT_DOMAINS]
+        + [f"    - DOMAIN-SUFFIX,{d},real-ip" for d in APPLE_CN_CDN_SUFFIX_DOMAINS]
+    )
+    apple_cn_cdn_fake_ip_filter_lines = "\n".join(
+        [f'    - "{d}"' for d in APPLE_CN_CDN_EXACT_DOMAINS]
+        + [f'    - "+.{d}"' for d in APPLE_CN_CDN_SUFFIX_DOMAINS]
+    )
+    apple_cn_cdn_nameserver_policy_lines = "\n".join(
+        [
+            f'    "{d}":\n      - https://223.5.5.5/dns-query\n      - https://1.12.12.12/dns-query'
+            for d in APPLE_CN_CDN_EXACT_DOMAINS
+        ]
+        + [
+            f'    "+.{d}":\n      - https://223.5.5.5/dns-query\n      - https://1.12.12.12/dns-query'
+            for d in APPLE_CN_CDN_SUFFIX_DOMAINS
+        ]
+    )
+    apple_cn_cdn_mac_rules = (
+        "  # Apple 系统更新 / App Store / Xcode 国内 CDN 下载加速（仅当国内 DNS 解析命中 cn_ip 时直连，与 pf <cn_v4> 同源永不死锁；若回退非国内 IP 自动切新加坡，绝不烧住宅配额）\n"
+        + "\n".join(
+            [
+                f"  - AND,((DOMAIN,{d}),(RULE-SET,cn_ip)),DIRECT\n  - DOMAIN,{d},⚡ 亚太开发高速"
+                for d in APPLE_CN_CDN_EXACT_DOMAINS
+            ]
+            + [
+                f"  - AND,((DOMAIN-SUFFIX,{d}),(RULE-SET,cn_ip)),DIRECT\n  - DOMAIN-SUFFIX,{d},⚡ 亚太开发高速"
+                for d in APPLE_CN_CDN_SUFFIX_DOMAINS
+            ]
+        )
+    )
+    apple_cn_cdn_ios_rules = (
+        "  # Apple 系统更新 / App Store 国内 CDN 直连加速（国内 DoH 就近解析至运营商 CDN，不消耗住宅配额；保留 gdmf/osrecovery 等海外控制接口走默认策略）\n"
+        + "\n".join(
+            [f"  - DOMAIN,{d},DIRECT" for d in APPLE_CN_CDN_EXACT_DOMAINS]
+            + [f"  - DOMAIN-SUFFIX,{d},DIRECT" for d in APPLE_CN_CDN_SUFFIX_DOMAINS]
+        )
+    )
     cn_fake_ip_filter_lines = "\n".join(
         [f'    - "+.{d}"' for d in CN_SUPPLEMENT_DOMAINS] + ['    - "rule-set:cn_domain"']
     )
@@ -731,7 +792,8 @@ dns:
 {lark_fake_ip_rule_lines}
     # 3. 通用单标签 NTP 域名 -> real-ip
     - 'DOMAIN-REGEX,^(time|ntp)\\.[^.]+\\.com$,real-ip'
-    # 4. 国内补充域名与 cn_domain -> real-ip
+    # 4. Apple 更新/App Store 国内 CDN、国内补充域名与 cn_domain -> real-ip
+{apple_cn_cdn_fake_ip_rule_lines}
 {cn_fake_ip_rule_lines}
     # 5. 其余一切海外域名 -> fake-ip
     - MATCH,fake-ip
@@ -744,6 +806,8 @@ dns:
   nameserver-policy:
     # 国际版 Lark 必须排在 rule-set:cn_domain 之前（Mihomo 按声明顺序匹配 policy，覆盖 UDP ResolveUDP / 非 A 查询）
 {lark_nameserver_policy_lines}
+    # Apple 更新 / App Store 国内 CDN 必须排在 rule-set:geolocation_not_cn 之前，确保通过国内 DoH 拿到本机运营商就近 CDN IP
+{apple_cn_cdn_nameserver_policy_lines}
     "rule-set:cn_domain":
       - https://223.5.5.5/dns-query
       - https://1.12.12.12/dns-query
@@ -901,6 +965,8 @@ rules:
 
 {LARK_RULES}
 
+{apple_cn_cdn_mac_rules}
+
 {cn_direct_supplement_rules}
   - RULE-SET,cn_domain,DIRECT
   - RULE-SET,cn_ip,DIRECT,no-resolve
@@ -949,6 +1015,7 @@ dns:
     - "ntp.*.com"
     - "stun.*.*"
     - "stun.*.*.*"
+{apple_cn_cdn_fake_ip_filter_lines}
 {cn_fake_ip_filter_lines}
 
 {build_proxies_block(e, stash_benchmark=True)}
@@ -1038,6 +1105,8 @@ rules:
 {STREAMING_RULES}
 
 {LARK_RULES}
+
+{apple_cn_cdn_ios_rules}
 
   # 中国大陆直连，其余全部海外流量（含 Claude 任何未知子域/IP）永久锁死纯住宅 IP
 {cn_direct_supplement_rules}

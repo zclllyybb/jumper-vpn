@@ -62,7 +62,20 @@ dns:
     - DOMAIN-SUFFIX,usttp.larkoffice.com,fake-ip
     # 3. 通用单标签 NTP 域名 -> real-ip
     - 'DOMAIN-REGEX,^(time|ntp)\.[^.]+\.com$,real-ip'
-    # 4. 国内补充域名与 cn_domain -> real-ip
+    # 4. Apple 更新/App Store 国内 CDN、国内补充域名与 cn_domain -> real-ip
+    - DOMAIN,updates.cdn-apple.com,real-ip
+    - DOMAIN,updates-http.cdn-apple.com,real-ip
+    - DOMAIN,swcdn.apple.com,real-ip
+    - DOMAIN,swdist.apple.com,real-ip
+    - DOMAIN,swscan.apple.com,real-ip
+    - DOMAIN,mesu.apple.com,real-ip
+    - DOMAIN,oscdn.apple.com,real-ip
+    - DOMAIN,appldnld.apple.com,real-ip
+    - DOMAIN,osxapps.itunes.apple.com,real-ip
+    - DOMAIN,iosapps.itunes.apple.com,real-ip
+    - DOMAIN,su.itunes.apple.com,real-ip
+    - DOMAIN,download.developer.apple.com,real-ip
+    - DOMAIN-SUFFIX,mzstatic.com,real-ip
     - DOMAIN-SUFFIX,snssdk.com,real-ip
     - DOMAIN-SUFFIX,ctobsnssdk.com,real-ip
     - DOMAIN-SUFFIX,ttdns1.com,real-ip
@@ -117,6 +130,46 @@ dns:
       - "https://1.1.1.1/dns-query#💼 国际办公 (Lark)"
     "+.usttp.larkoffice.com":
       - "https://1.1.1.1/dns-query#💼 国际办公 (Lark)"
+    # Apple 更新 / App Store 国内 CDN 必须排在 rule-set:geolocation_not_cn 之前，确保通过国内 DoH 拿到本机运营商就近 CDN IP
+    "updates.cdn-apple.com":
+      - https://223.5.5.5/dns-query
+      - https://1.12.12.12/dns-query
+    "updates-http.cdn-apple.com":
+      - https://223.5.5.5/dns-query
+      - https://1.12.12.12/dns-query
+    "swcdn.apple.com":
+      - https://223.5.5.5/dns-query
+      - https://1.12.12.12/dns-query
+    "swdist.apple.com":
+      - https://223.5.5.5/dns-query
+      - https://1.12.12.12/dns-query
+    "swscan.apple.com":
+      - https://223.5.5.5/dns-query
+      - https://1.12.12.12/dns-query
+    "mesu.apple.com":
+      - https://223.5.5.5/dns-query
+      - https://1.12.12.12/dns-query
+    "oscdn.apple.com":
+      - https://223.5.5.5/dns-query
+      - https://1.12.12.12/dns-query
+    "appldnld.apple.com":
+      - https://223.5.5.5/dns-query
+      - https://1.12.12.12/dns-query
+    "osxapps.itunes.apple.com":
+      - https://223.5.5.5/dns-query
+      - https://1.12.12.12/dns-query
+    "iosapps.itunes.apple.com":
+      - https://223.5.5.5/dns-query
+      - https://1.12.12.12/dns-query
+    "su.itunes.apple.com":
+      - https://223.5.5.5/dns-query
+      - https://1.12.12.12/dns-query
+    "download.developer.apple.com":
+      - https://223.5.5.5/dns-query
+      - https://1.12.12.12/dns-query
+    "+.mzstatic.com":
+      - https://223.5.5.5/dns-query
+      - https://1.12.12.12/dns-query
     "rule-set:cn_domain":
       - https://223.5.5.5/dns-query
       - https://1.12.12.12/dns-query
@@ -567,6 +620,34 @@ rules:
   - DOMAIN-SUFFIX,larkplatform.us,💼 国际办公 (Lark)
   - DOMAIN-SUFFIX,larkmeetings.com,💼 国际办公 (Lark)
   - DOMAIN-SUFFIX,usttp.larkoffice.com,💼 国际办公 (Lark)
+
+  # Apple 系统更新 / App Store / Xcode 国内 CDN 下载加速（仅当国内 DNS 解析命中 cn_ip 时直连，与 pf <cn_v4> 同源永不死锁；若回退非国内 IP 自动切新加坡，绝不烧住宅配额）
+  - AND,((DOMAIN,updates.cdn-apple.com),(RULE-SET,cn_ip)),DIRECT
+  - DOMAIN,updates.cdn-apple.com,⚡ 亚太开发高速
+  - AND,((DOMAIN,updates-http.cdn-apple.com),(RULE-SET,cn_ip)),DIRECT
+  - DOMAIN,updates-http.cdn-apple.com,⚡ 亚太开发高速
+  - AND,((DOMAIN,swcdn.apple.com),(RULE-SET,cn_ip)),DIRECT
+  - DOMAIN,swcdn.apple.com,⚡ 亚太开发高速
+  - AND,((DOMAIN,swdist.apple.com),(RULE-SET,cn_ip)),DIRECT
+  - DOMAIN,swdist.apple.com,⚡ 亚太开发高速
+  - AND,((DOMAIN,swscan.apple.com),(RULE-SET,cn_ip)),DIRECT
+  - DOMAIN,swscan.apple.com,⚡ 亚太开发高速
+  - AND,((DOMAIN,mesu.apple.com),(RULE-SET,cn_ip)),DIRECT
+  - DOMAIN,mesu.apple.com,⚡ 亚太开发高速
+  - AND,((DOMAIN,oscdn.apple.com),(RULE-SET,cn_ip)),DIRECT
+  - DOMAIN,oscdn.apple.com,⚡ 亚太开发高速
+  - AND,((DOMAIN,appldnld.apple.com),(RULE-SET,cn_ip)),DIRECT
+  - DOMAIN,appldnld.apple.com,⚡ 亚太开发高速
+  - AND,((DOMAIN,osxapps.itunes.apple.com),(RULE-SET,cn_ip)),DIRECT
+  - DOMAIN,osxapps.itunes.apple.com,⚡ 亚太开发高速
+  - AND,((DOMAIN,iosapps.itunes.apple.com),(RULE-SET,cn_ip)),DIRECT
+  - DOMAIN,iosapps.itunes.apple.com,⚡ 亚太开发高速
+  - AND,((DOMAIN,su.itunes.apple.com),(RULE-SET,cn_ip)),DIRECT
+  - DOMAIN,su.itunes.apple.com,⚡ 亚太开发高速
+  - AND,((DOMAIN,download.developer.apple.com),(RULE-SET,cn_ip)),DIRECT
+  - DOMAIN,download.developer.apple.com,⚡ 亚太开发高速
+  - AND,((DOMAIN-SUFFIX,mzstatic.com),(RULE-SET,cn_ip)),DIRECT
+  - DOMAIN-SUFFIX,mzstatic.com,⚡ 亚太开发高速
 
   # 补齐 MetaCubeX cn.mrs 漏收的国内核心域名（抖音评论/API snssdk.com 等）
   - DOMAIN-SUFFIX,snssdk.com,DIRECT
