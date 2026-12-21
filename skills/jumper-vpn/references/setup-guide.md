@@ -137,7 +137,7 @@ Agent 运行 `python3 ./scripts/verify-cloud-e2e.py` 完成 4 阶段实测（**�
 ## 阶段 6：电脑接入（macOS · Clash Verge Rev + `pf` 防裸连）`[人机协作]`
 
 ### 6.1 `[Agent 来做]` 预装与干跑校验
-Agent 帮你安装（或检查）**Clash Verge Rev**，把 `client/mihomo-jumper.yaml` 同步进 Clash Verge 配置目录，并运行：
+Agent 帮你安装（或检查）**Clash Verge Rev**，把 `client/mihomo-jumper.yaml` 同步进 Clash Verge 配置目录，并在该 Profile 的专属 Merge（如 `mjumper00001.yaml`）写入 `dns: { ipv6: false }`（覆盖 Clash Verge Rev 2.5.x 内置 TUN 增强在顶层 `ipv6: true` 时强制开启的 `dns.ipv6: true`），然后运行：
 - `verge-mihomo -t` 确认配置 0 报错；
 - `./scripts/pf-killswitch.sh test` 确认 macOS `pf` 防火墙规则干跑通过（**此时不启用**）。
 
@@ -145,8 +145,8 @@ Agent 帮你安装（或检查）**Clash Verge Rev**，把 `client/mihomo-jumper
 1. **先用 `⌘Q` 彻底退出 Claude Desktop**，并停止所有终端里的 `claude` 进程；
 2. **断开并退出旧 VPN / 旧代理软件**；
 3. 打开 **Clash Verge Rev**：
-   - 左侧 **订阅（Profiles）** 确认选中已导入的 Jumper 配置；
-   - 左侧 **代理（Proxies）** 确认顶部为 **规则（Rule）** 模式，`🏦 受保护通道(纯住宅)` 选在 **`⚡ 住宅自动容灾`**；
+   - 左侧 **订阅（Profiles）** 确认选中已导入的 Jumper 配置（后续修改本地 Profile 或 Merge 后，需在界面重新点击激活该配置，通过 Verge 原生 Service staging 流程生效）；
+   - 左侧 **代理（Proxies）** 确认顶部为 **规则（Rule）** 模式，`🏦 受保护通道(纯住宅)` 选在 **`⚡ 住宅自动容灾`**，`💼 国际办公 (Lark)` 默认选 `🇸🇬 新加坡入口组`（美区 `usttp` 租户白天可按需手切 `🇺🇸 DAILY-1Hop-REALITY (LA)`）；
    - 左侧 **设置（Settings）** 打开 **虚拟网卡模式（TUN Mode）**（弹出安装服务模式提示时输入 Mac 开机密码授权，确认 TUN 堆栈为 `Mixed`、严格路由开启）；
    - **关闭系统代理（System Proxy）**（纯 TUN 接管最干净），打开 **开机自启（Auto Launch）**。
 

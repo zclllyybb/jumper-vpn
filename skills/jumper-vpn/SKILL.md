@@ -106,7 +106,7 @@ description: >-
 
 ### 阶段 6：macOS 客户端接入（Clash Verge Rev + `pf` 防裸连）`[人机协作]`
 
-1. **Agent**：将 `$JUMPER_HOME/client/mihomo-jumper.yaml` 导入或同步为 Clash Verge Rev 配置，并用 `verge-mihomo -t` 干跑校验通过；运行 `./scripts/pf-killswitch.sh test` 干跑校验 `pf` 锚点语法与顺序（**不启用**）。
+1. **Agent**：将 `$JUMPER_HOME/client/mihomo-jumper.yaml` 导入或同步为 Clash Verge Rev 配置，并在该 Profile 的专属 Merge（如 `mjumper00001.yaml`）写入 `dns: { ipv6: false }`（覆盖 Clash Verge Rev 内置 TUN 增强在顶层 `ipv6: true` 时强制开启的 `dns.ipv6: true` 与 `2001:2::/64` Fake-IPv6 池），用 `verge-mihomo -t` 干跑校验通过；运行 `./scripts/pf-killswitch.sh test` 干跑校验 `pf` 锚点语法与顺序（**不启用**）。
 2. **人**（严格按顺序防切换空窗漏 IP）：
    - 先 **`⌘Q` 彻底退出 Claude Desktop** 并停止终端 `claude`；
    - 断开并退出旧 VPN / 代理；

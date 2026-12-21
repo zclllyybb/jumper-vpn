@@ -44,41 +44,55 @@ dns:
   ipv6: false
   enhanced-mode: fake-ip
   fake-ip-range: 198.18.0.1/16
+  fake-ip-filter-mode: rule
   fake-ip-filter:
-    - "*.lan"
-    - "*.local"
-    - "*.home.arpa"
-    - "localhost"
-    - "time.*.com"
-    - "ntp.*.com"
-    - "+.snssdk.com"
-    - "+.ctobsnssdk.com"
-    - "+.ttdns1.com"
-    - "+.ttdns2.com"
-    - "+.bytelb.com"
-    - "+.byteicdn.com"
-    - "+.byteair.com"
-    - "+.bytevcloudapi.com"
-    - "+.vcloudapi.com"
-    - "+.ttwebview.com"
-    - "+.toutiaopage.com"
-    - "+.doubaoapps.com"
-    - "+.zijiedj.com"
-    - "+.ibdxiguaimg.com"
-    - "+.ibdxiguastatic.com"
-    - "+.vecdnlb.com"
-    - "+.volcenginapi.com"
-    - "+.byteactivity13.com"
-    - "+.byteactivity14.com"
-    - "+.byteactivity15.com"
-    - "+.byteactivity16.com"
-    - "+.byte7bw.net"
-    - "+.bytegqpo.net"
-    - "+.byteq5k.com"
-    - "+.tiapi.net"
-    - "+.fengkongcloud.com"
-    - "+.amap.net"
-    - "rule-set:cn_domain"
+    # 1. 本机与局域网直连 -> real-ip
+    - DOMAIN,localhost,real-ip
+    - DOMAIN-SUFFIX,lan,real-ip
+    - DOMAIN-SUFFIX,local,real-ip
+    - DOMAIN-SUFFIX,home.arpa,real-ip
+    # 2. 国际版 Lark 显式优先走 fake-ip（压过 cn_domain 与通用 NTP，消除 223.5.5.5 解析与 acc-edge.com CNAME 劫持）
+    - DOMAIN-SUFFIX,larksuite.com,fake-ip
+    - DOMAIN-SUFFIX,larksuitecdn.com,fake-ip
+    - DOMAIN-SUFFIX,larksuitepkg.com,fake-ip
+    - DOMAIN-SUFFIX,larksuite-us.com,fake-ip
+    - DOMAIN-SUFFIX,larkenterprise.com,fake-ip
+    - DOMAIN-SUFFIX,larkplatform.us,fake-ip
+    - DOMAIN-SUFFIX,larkmeetings.com,fake-ip
+    - DOMAIN-SUFFIX,usttp.larkoffice.com,fake-ip
+    # 3. 通用单标签 NTP 域名 -> real-ip
+    - 'DOMAIN-REGEX,^(time|ntp)\.[^.]+\.com$,real-ip'
+    # 4. 国内补充域名与 cn_domain -> real-ip
+    - DOMAIN-SUFFIX,snssdk.com,real-ip
+    - DOMAIN-SUFFIX,ctobsnssdk.com,real-ip
+    - DOMAIN-SUFFIX,ttdns1.com,real-ip
+    - DOMAIN-SUFFIX,ttdns2.com,real-ip
+    - DOMAIN-SUFFIX,bytelb.com,real-ip
+    - DOMAIN-SUFFIX,byteicdn.com,real-ip
+    - DOMAIN-SUFFIX,byteair.com,real-ip
+    - DOMAIN-SUFFIX,bytevcloudapi.com,real-ip
+    - DOMAIN-SUFFIX,vcloudapi.com,real-ip
+    - DOMAIN-SUFFIX,ttwebview.com,real-ip
+    - DOMAIN-SUFFIX,toutiaopage.com,real-ip
+    - DOMAIN-SUFFIX,doubaoapps.com,real-ip
+    - DOMAIN-SUFFIX,zijiedj.com,real-ip
+    - DOMAIN-SUFFIX,ibdxiguaimg.com,real-ip
+    - DOMAIN-SUFFIX,ibdxiguastatic.com,real-ip
+    - DOMAIN-SUFFIX,vecdnlb.com,real-ip
+    - DOMAIN-SUFFIX,volcenginapi.com,real-ip
+    - DOMAIN-SUFFIX,byteactivity13.com,real-ip
+    - DOMAIN-SUFFIX,byteactivity14.com,real-ip
+    - DOMAIN-SUFFIX,byteactivity15.com,real-ip
+    - DOMAIN-SUFFIX,byteactivity16.com,real-ip
+    - DOMAIN-SUFFIX,byte7bw.net,real-ip
+    - DOMAIN-SUFFIX,bytegqpo.net,real-ip
+    - DOMAIN-SUFFIX,byteq5k.com,real-ip
+    - DOMAIN-SUFFIX,tiapi.net,real-ip
+    - DOMAIN-SUFFIX,fengkongcloud.com,real-ip
+    - DOMAIN-SUFFIX,amap.net,real-ip
+    - RULE-SET,cn_domain,real-ip
+    # 5. 其余一切海外域名 -> fake-ip
+    - MATCH,fake-ip
   proxy-server-nameserver:
     - https://223.5.5.5/dns-query
     - https://1.12.12.12/dns-query
@@ -86,6 +100,23 @@ dns:
     - https://223.5.5.5/dns-query
     - https://1.12.12.12/dns-query
   nameserver-policy:
+    # 国际版 Lark 必须排在 rule-set:cn_domain 之前（Mihomo 按声明顺序匹配 policy，覆盖 UDP ResolveUDP / 非 A 查询）
+    "+.larksuite.com":
+      - "https://1.1.1.1/dns-query#💼 国际办公 (Lark)"
+    "+.larksuitecdn.com":
+      - "https://1.1.1.1/dns-query#💼 国际办公 (Lark)"
+    "+.larksuitepkg.com":
+      - "https://1.1.1.1/dns-query#💼 国际办公 (Lark)"
+    "+.larksuite-us.com":
+      - "https://1.1.1.1/dns-query#💼 国际办公 (Lark)"
+    "+.larkenterprise.com":
+      - "https://1.1.1.1/dns-query#💼 国际办公 (Lark)"
+    "+.larkplatform.us":
+      - "https://1.1.1.1/dns-query#💼 国际办公 (Lark)"
+    "+.larkmeetings.com":
+      - "https://1.1.1.1/dns-query#💼 国际办公 (Lark)"
+    "+.usttp.larkoffice.com":
+      - "https://1.1.1.1/dns-query#💼 国际办公 (Lark)"
     "rule-set:cn_domain":
       - https://223.5.5.5/dns-query
       - https://1.12.12.12/dns-query
@@ -227,6 +258,13 @@ proxy-groups:
       - "🇸🇬 新加坡入口组"
       - "🌐 日常美区组"
 
+  - name: "💼 国际办公 (Lark)"
+    type: select
+    proxies:
+      - "🇸🇬 新加坡入口组"
+      - "🇺🇸 DAILY-1Hop-REALITY (LA)"
+      - "🌐 日常美区组"
+
   - name: "🌐 日常美区组"
     type: select
     proxies:
@@ -349,7 +387,7 @@ rules:
   - IP-CIDR,169.254.0.0/16,DIRECT,no-resolve
   - IP-CIDR6,::1/128,DIRECT,no-resolve
 
-  # 3. Claude Desktop 客户端 + Claude Code CLI 进程级 100% 强制走洛杉矶住宅 IP
+  # 3. Claude / OpenAI Codex 进程级 100% 强制走洛杉矶住宅 IP
   - PROCESS-PATH-REGEX,/Applications/Claude\.app/,🏦 受保护通道(纯住宅)
   - PROCESS-PATH-REGEX,/Library/Application Support/Claude/,🏦 受保护通道(纯住宅)
   - PROCESS-NAME,claude,🏦 受保护通道(纯住宅)
@@ -358,6 +396,12 @@ rules:
   - PROCESS-NAME,Claude Helper (Renderer),🏦 受保护通道(纯住宅)
   - PROCESS-NAME,Claude Helper (GPU),🏦 受保护通道(纯住宅)
   - PROCESS-NAME,Claude Helper (Plugin),🏦 受保护通道(纯住宅)
+  - PROCESS-PATH-REGEX,/Applications/ChatGPT\.app/,🏦 受保护通道(纯住宅)
+  - PROCESS-PATH-REGEX,/Applications/Codex\.app/,🏦 受保护通道(纯住宅)
+  - PROCESS-PATH-REGEX,/\.codex/,🏦 受保护通道(纯住宅)
+  - PROCESS-NAME,codex,🏦 受保护通道(纯住宅)
+  - PROCESS-NAME,Codex,🏦 受保护通道(纯住宅)
+  - PROCESS-NAME,ChatGPT,🏦 受保护通道(纯住宅)
 
   # Anthropic / Claude + Turnstile（硬锁洛杉矶住宅 IP）
   - DOMAIN-SUFFIX,anthropic.com,🏦 受保护通道(纯住宅)
@@ -367,6 +411,15 @@ rules:
   - DOMAIN-SUFFIX,claude.site,🏦 受保护通道(纯住宅)
   - DOMAIN-SUFFIX,claudeusercontent.com,🏦 受保护通道(纯住宅)
   - DOMAIN,challenges.cloudflare.com,🏦 受保护通道(纯住宅)
+
+  # OpenAI / ChatGPT / Codex（硬锁洛杉矶住宅 IP，不依赖末尾 MATCH）
+  - DOMAIN-SUFFIX,openai.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,openai.org,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,chatgpt.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,chatgpt.site,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,chatgpt-team.site,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,oaistatic.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,oaiusercontent.com,🏦 受保护通道(纯住宅)
 
   # 美区银行 / 券商 / PayPal / 跨境支付 / 报税（硬锁洛杉矶住宅 IP）
   - DOMAIN-SUFFIX,paypal.com,🏦 受保护通道(纯住宅)
@@ -504,6 +557,17 @@ rules:
   - DOMAIN-SUFFIX,steamcontent.com,⚡ 亚太开发高速
   - DOMAIN-SUFFIX,steamstatic.com,⚡ 亚太开发高速
   - DOMAIN-SUFFIX,epicgames.com,⚡ 亚太开发高速
+
+  # 国际版 Lark 专用域名（排在 cn_domain 之前，避开 MetaCubeX cn.mrs 收录 larksuite.com 导致的 pf 死锁，不消耗住宅配额；国内飞书 feishu.cn / 普通 larkoffice.com 仍走直连）
+  - DOMAIN-SUFFIX,larksuite.com,💼 国际办公 (Lark)
+  - DOMAIN-SUFFIX,larksuitecdn.com,💼 国际办公 (Lark)
+  - DOMAIN-SUFFIX,larksuitepkg.com,💼 国际办公 (Lark)
+  - DOMAIN-SUFFIX,larksuite-us.com,💼 国际办公 (Lark)
+  - DOMAIN-SUFFIX,larkenterprise.com,💼 国际办公 (Lark)
+  - DOMAIN-SUFFIX,larkplatform.us,💼 国际办公 (Lark)
+  - DOMAIN-SUFFIX,larkmeetings.com,💼 国际办公 (Lark)
+  - DOMAIN-SUFFIX,usttp.larkoffice.com,💼 国际办公 (Lark)
+
   # 补齐 MetaCubeX cn.mrs 漏收的国内核心域名（抖音评论/API snssdk.com 等）
   - DOMAIN-SUFFIX,snssdk.com,DIRECT
   - DOMAIN-SUFFIX,ctobsnssdk.com,DIRECT

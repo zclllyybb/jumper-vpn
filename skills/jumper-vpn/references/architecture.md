@@ -85,10 +85,10 @@ flowchart LR
 
 无论 macOS 还是 iOS，均抛弃容易漏网的「敏感域名黑名单」，改为**三层防御**：
 
-1. **进程级强锁（macOS 最高优先级）**：`PROCESS-PATH-REGEX` 匹配 `/Applications/Claude.app/` 与 `/Library/Application Support/Claude/`（覆盖 Claude Desktop 全部 Electron Helper 及内置 Claude Code 二进制），以及 `PROCESS-NAME` 匹配 `claude` / `Claude*`。规则排在一切分流白名单之上——即便 Claude 访问裸 IP、UDP 443 QUIC 或未知子域，都会无条件进入 `🏦 受保护通道(纯住宅)`。
-2. **显式敏感域名**：顶部显式锁定 Anthropic / Claude、Cloudflare Turnstile 及主流美区银行 / 券商 / PayPal 域名。
+1. **进程级强锁（macOS 最高优先级）**：`PROCESS-PATH-REGEX` 匹配 `/Applications/Claude.app/`、`/Library/Application Support/Claude/`、`/Applications/ChatGPT.app/`、`/Applications/Codex.app/` 与 `/\.codex/`（覆盖 Claude Desktop / Claude Code / Codex Desktop / Codex CLI 全部进程），以及对应 `PROCESS-NAME`。规则排在一切分流白名单之上——即便客户端访问裸 IP、UDP 443 QUIC 或未知子域，都会无条件进入 `🏦 受保护通道(纯住宅)`。
+2. **显式敏感域名**：顶部显式锁定 Anthropic / Claude、OpenAI / ChatGPT / Codex、Cloudflare Turnstile 及主流美区银行 / 券商 / PayPal 域名。
 3. **最小白名单放行 + 尾部 `MATCH` 全锁纯住宅**：
-   - 仅放行三类明确信任的非敏感流量：① 局域网与国内白名单（`cn_domain` + `cn_ip` + 27 个国内补充域名，走 `DIRECT`）；② `🎬 流媒体与大流量`（YouTube / X / IG / TG / Reddit / Discord / Spotify / Netflix / Twitch）；③ macOS 专属 `⚡ 亚太开发高速`（GitHub / Homebrew / npm / PyPI / Docker / HuggingFace / Ollama / Steam，保护住宅配额）。
+   - 仅放行四类明确信任的非敏感流量：① 局域网与国内白名单（`cn_domain` + `cn_ip` + 27 个国内补充域名，走 `DIRECT`）；② `🎬 流媒体与大流量`（YouTube / X / IG / TG / Reddit / Discord / Spotify / Netflix / Twitch）；③ macOS 专属 `⚡ 亚太开发高速`（GitHub / Homebrew / npm / PyPI / Docker / HuggingFace / Ollama / Steam，保护住宅配额）；④ **`💼 国际办公 (Lark)`**（国际版 Lark 专用域名 `larksuite.com` / `larksuitecdn.com` / `larksuitepkg.com` / `larksuite-us.com` / `larkenterprise.com` / `larkplatform.us` / `larkmeetings.com` / `usttp.larkoffice.com` 排在 `cn_domain` 之前，避开 MetaCubeX `cn.mrs` 收录 `larksuite.com` 导致直连 Akamai 海外 IP 撞上 `pf` Kill-Switch 死锁的问题，且不消耗住宅配额；国内飞书 `feishu.cn` 与普通 `larkoffice.com` 保持 `DIRECT`）。
    - **其余地球上一切未知域名、小众风控 SDK（如 hCaptcha / Datadog / GrowthBook）、Codex、Antigravity 与裸 IPv4，全部落入尾部 `MATCH,🏦 受保护通道(纯住宅)`**。
    - 所有远程 `.mrs` 规则集均锁定不可变 Git Commit SHA（托管于 `fastly.jsdelivr.net`），防止上游规则集被意外污染；macOS 的 `rule-providers` 指定走 `🇸🇬 新加坡入口组` 拉取，与 `pf` 防火墙完全兼容。
 
@@ -107,9 +107,9 @@ flowchart LR
 
 ### 3.4 双栈 IPv6 精准分流与国内 App 兼容
 
-- **配置策略**：两端顶层开启 `ipv6: true`，但 `dns.ipv6: false`（不向境外域名返回真实 AAAA 记录，防止客户端尝试直连海外 IPv6）。
-- **规则顺序**：先经 `cn_domain` + `cn_ip` 放行中国大陆原生 IPv6 直连（解决抖音等 App 通过 HTTPDNS 访问移动 `2409::/16` 节点被拦导致「无网络可用」的问题），**紧随其后**用 `IP-CIDR6,::/0,REJECT,no-resolve` 显式丢弃一切海外裸 IPv6，再进入 `MATCH`。
-- **Fake-IP 过滤**：将 `rule-set:cn_domain` 与 27 个字节跳动/高德核心域名（如 `snssdk.com`、`bytelb.com` 等）放入 `fake-ip-filter`，确保抖音 TTNet 等拒绝 `198.18.0.0/16` Fake-IP 的国内 App 直接拿到真实国内 IP。
+- **配置策略**：两端顶层开启 `ipv6: true`，但 `dns.ipv6: false`（不向境外域名返回真实 AAAA 或 Fake-IPv6 记录）。注意 Clash Verge Rev 2.5.x 的内置 TUN 增强在顶层 `ipv6: true` 时会强制覆写 `dns.ipv6: true` 并注入 `2001:2::0/64`，必须在 Profile 专属 Merge（在 `use_tun()` 之后执行）显式写回 `dns: { ipv6: false }`。
+- **规则顺序**：先经显式敏感规则、流媒体/开发/国际办公（Lark）规则，再经 `cn_domain` + `cn_ip` 放行中国大陆原生 IPv6 直连（解决抖音等 App 通过 HTTPDNS 访问移动 `2409::/16` 节点被拦导致「无网络可用」的问题），**紧随其后**用 `IP-CIDR6,::/0,REJECT,no-resolve` 显式丢弃一切无法恢复域名的海外裸 IPv6（客户端通过 HTTPDNS 发起且带可嗅探 TLS SNI 的国际办公连接会在上方命中域名规则并由出口按 IPv4 解析），再进入 `MATCH`。
+- **Fake-IP 过滤**：macOS（Mihomo `>= 1.19`）采用 `fake-ip-filter-mode: rule`，将国际版 Lark 域名显式置于单标签 NTP 正则与 `cn_domain` 之前返回 `fake-ip`（同时 `nameserver-policy` 中也将国际 Lark 排在 `rule-set:cn_domain` 之前），彻底杜绝 `cn_domain` 命中国内 DNS 与 `acc-edge.com` CNAME 劫持；国内补充域名与 `cn_domain` 返回 `real-ip` 以兼容抖音 TTNet。iOS Stash 保留经典黑名单模式（如重度使用国际版 Lark，建议在真机上独立验证）。
 - **iOS 必填开关**：在 Stash 中开启「**设置 → 网络 → 启用 Tunnel IPv6 路由 (IPv6 Tunnel Routing)**」，使双栈 Wi-Fi / 5G 的原生 IPv6 全部进入 TUN 接受上述规则裁决。
 
 ### 3.5 服务器与终端纵深安全加固

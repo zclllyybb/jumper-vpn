@@ -39,6 +39,35 @@ INTERNAL_DOMAINS = [
     "localhost",
 ]
 
+LARK_GROUP_NAME = "💼 国际办公 (Lark)"
+
+# Dedicated international Lark domains + verified US TTP regional suffix.
+# Single source of truth for macOS/iOS routing rules, macOS fake-ip-filter (rule mode),
+# and macOS nameserver-policy. Domestic Feishu (feishu.cn / feishucdn.com / ordinary *.larkoffice.com)
+# remains in cn_domain -> DIRECT.
+LARK_DOMAINS = [
+    "larksuite.com",
+    "larksuitecdn.com",
+    "larksuitepkg.com",
+    "larksuite-us.com",
+    "larkenterprise.com",
+    "larkplatform.us",
+    "larkmeetings.com",
+    "usttp.larkoffice.com",
+]
+
+LARK_PROXY_GROUP = f"""  - name: "{LARK_GROUP_NAME}"
+    type: select
+    proxies:
+      - "🇸🇬 新加坡入口组"
+      - "🇺🇸 DAILY-1Hop-REALITY (LA)"
+      - "🌐 日常美区组\""""
+
+LARK_RULES = (
+    "  # 国际版 Lark 专用域名（排在 cn_domain 之前，避开 MetaCubeX cn.mrs 收录 larksuite.com 导致的 pf 死锁，不消耗住宅配额；国内飞书 feishu.cn / 普通 larkoffice.com 仍走直连）\n"
+    + "\n".join(f"  - DOMAIN-SUFFIX,{d},{LARK_GROUP_NAME}" for d in LARK_DOMAINS)
+)
+
 CN_SUPPLEMENT_DOMAINS = [
     "snssdk.com",
     "ctobsnssdk.com",
@@ -257,6 +286,15 @@ VAULT_EXPLICIT_DOMAIN_RULES = """  # Anthropic / Claude + Turnstile（硬锁洛�
   - DOMAIN-SUFFIX,claude.site,🏦 受保护通道(纯住宅)
   - DOMAIN-SUFFIX,claudeusercontent.com,🏦 受保护通道(纯住宅)
   - DOMAIN,challenges.cloudflare.com,🏦 受保护通道(纯住宅)
+
+  # OpenAI / ChatGPT / Codex（硬锁洛杉矶住宅 IP，不依赖末尾 MATCH）
+  - DOMAIN-SUFFIX,openai.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,openai.org,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,chatgpt.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,chatgpt.site,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,chatgpt-team.site,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,oaistatic.com,🏦 受保护通道(纯住宅)
+  - DOMAIN-SUFFIX,oaiusercontent.com,🏦 受保护通道(纯住宅)
 
   # 美区银行 / 券商 / PayPal / 跨境支付 / 报税（硬锁洛杉矶住宅 IP）
   - DOMAIN-SUFFIX,paypal.com,🏦 受保护通道(纯住宅)
@@ -618,8 +656,17 @@ def render_all(
     }
     write_json(server_dir / "sg-hy2.json", sg_hy2, mode=file_mode)
 
+    lark_fake_ip_rule_lines = "\n".join(f"    - DOMAIN-SUFFIX,{d},fake-ip" for d in LARK_DOMAINS)
+    lark_nameserver_policy_lines = "\n".join(
+        f'    "+.{d}":\n      - "https://1.1.1.1/dns-query#{LARK_GROUP_NAME}"'
+        for d in LARK_DOMAINS
+    )
     cn_fake_ip_filter_lines = "\n".join(
         [f'    - "+.{d}"' for d in CN_SUPPLEMENT_DOMAINS] + ['    - "rule-set:cn_domain"']
+    )
+    cn_fake_ip_rule_lines = "\n".join(
+        [f"    - DOMAIN-SUFFIX,{d},real-ip" for d in CN_SUPPLEMENT_DOMAINS]
+        + ["    - RULE-SET,cn_domain,real-ip"]
     )
     cn_direct_supplement_rules = (
         "  # 补齐 MetaCubeX cn.mrs 漏收的国内核心域名（抖音评论/API snssdk.com 等）\n"
@@ -673,14 +720,21 @@ dns:
   ipv6: false
   enhanced-mode: fake-ip
   fake-ip-range: 198.18.0.1/16
+  fake-ip-filter-mode: rule
   fake-ip-filter:
-    - "*.lan"
-    - "*.local"
-    - "*.home.arpa"
-    - "localhost"
-    - "time.*.com"
-    - "ntp.*.com"
-{cn_fake_ip_filter_lines}
+    # 1. 本机与局域网直连 -> real-ip
+    - DOMAIN,localhost,real-ip
+    - DOMAIN-SUFFIX,lan,real-ip
+    - DOMAIN-SUFFIX,local,real-ip
+    - DOMAIN-SUFFIX,home.arpa,real-ip
+    # 2. 国际版 Lark 显式优先走 fake-ip（压过 cn_domain 与通用 NTP，消除 223.5.5.5 解析与 acc-edge.com CNAME 劫持）
+{lark_fake_ip_rule_lines}
+    # 3. 通用单标签 NTP 域名 -> real-ip
+    - 'DOMAIN-REGEX,^(time|ntp)\\.[^.]+\\.com$,real-ip'
+    # 4. 国内补充域名与 cn_domain -> real-ip
+{cn_fake_ip_rule_lines}
+    # 5. 其余一切海外域名 -> fake-ip
+    - MATCH,fake-ip
   proxy-server-nameserver:
     - https://223.5.5.5/dns-query
     - https://1.12.12.12/dns-query
@@ -688,6 +742,8 @@ dns:
     - https://223.5.5.5/dns-query
     - https://1.12.12.12/dns-query
   nameserver-policy:
+    # 国际版 Lark 必须排在 rule-set:cn_domain 之前（Mihomo 按声明顺序匹配 policy，覆盖 UDP ResolveUDP / 非 A 查询）
+{lark_nameserver_policy_lines}
     "rule-set:cn_domain":
       - https://223.5.5.5/dns-query
       - https://1.12.12.12/dns-query
@@ -732,6 +788,8 @@ proxy-groups:
     proxies:
       - "🇸🇬 新加坡入口组"
       - "🌐 日常美区组"
+
+{LARK_PROXY_GROUP}
 
   - name: "🌐 日常美区组"
     type: select
@@ -817,7 +875,7 @@ rules:
 
 {LOCAL_DIRECT_RULES}
 
-  # 3. Claude Desktop 客户端 + Claude Code CLI 进程级 100% 强制走洛杉矶住宅 IP
+  # 3. Claude / OpenAI Codex 进程级 100% 强制走洛杉矶住宅 IP
   - PROCESS-PATH-REGEX,/Applications/Claude\\.app/,🏦 受保护通道(纯住宅)
   - PROCESS-PATH-REGEX,/Library/Application Support/Claude/,🏦 受保护通道(纯住宅)
   - PROCESS-NAME,claude,🏦 受保护通道(纯住宅)
@@ -826,6 +884,12 @@ rules:
   - PROCESS-NAME,Claude Helper (Renderer),🏦 受保护通道(纯住宅)
   - PROCESS-NAME,Claude Helper (GPU),🏦 受保护通道(纯住宅)
   - PROCESS-NAME,Claude Helper (Plugin),🏦 受保护通道(纯住宅)
+  - PROCESS-PATH-REGEX,/Applications/ChatGPT\\.app/,🏦 受保护通道(纯住宅)
+  - PROCESS-PATH-REGEX,/Applications/Codex\\.app/,🏦 受保护通道(纯住宅)
+  - PROCESS-PATH-REGEX,/\\.codex/,🏦 受保护通道(纯住宅)
+  - PROCESS-NAME,codex,🏦 受保护通道(纯住宅)
+  - PROCESS-NAME,Codex,🏦 受保护通道(纯住宅)
+  - PROCESS-NAME,ChatGPT,🏦 受保护通道(纯住宅)
 
 {VAULT_EXPLICIT_DOMAIN_RULES}
   - RULE-SET,anthropic_domain,🏦 受保护通道(纯住宅)
@@ -834,6 +898,9 @@ rules:
 {STREAMING_RULES}
 
 {DEV_DOWNLOAD_RULES}
+
+{LARK_RULES}
+
 {cn_direct_supplement_rules}
   - RULE-SET,cn_domain,DIRECT
   - RULE-SET,cn_ip,DIRECT,no-resolve
@@ -913,6 +980,8 @@ proxy-groups:
       - "🌐 日常美区组"
       - "🏦 受保护通道(纯住宅)"
 
+{LARK_PROXY_GROUP}
+
   - name: "🌐 日常美区组"
     type: select
     proxies:
@@ -967,6 +1036,8 @@ rules:
 {VAULT_EXPLICIT_DOMAIN_RULES}
 
 {STREAMING_RULES}
+
+{LARK_RULES}
 
   # 中国大陆直连，其余全部海外流量（含 Claude 任何未知子域/IP）永久锁死纯住宅 IP
 {cn_direct_supplement_rules}
@@ -1076,14 +1147,28 @@ block return out quick inet6 ! tagged JUMPER_OK
     os.chmod(pf_plist_path, 0o644)
 
     if sync_clash_verge and not template_mode:
-        cv_profile = (
+        cv_profiles_dir = (
             Path.home()
-            / "Library/Application Support/io.github.clash-verge-rev.clash-verge-rev/profiles/Ljumper00001.yaml"
+            / "Library/Application Support/io.github.clash-verge-rev.clash-verge-rev/profiles"
         )
+        cv_profile = cv_profiles_dir / "Ljumper00001.yaml"
         if cv_profile.exists():
             cv_profile.write_text(mihomo_yaml, encoding="utf-8")
             os.chmod(cv_profile, 0o600)
             print(f"Synced updated profile to {cv_profile}")
+        # Clash Verge Rev 2.5.x use_tun() overwrites dns.ipv6=true when top-level ipv6=true;
+        # profile-scoped merge executes after use_tun() and restores dns.ipv6=false cleanly.
+        cv_merge = cv_profiles_dir / "mjumper00001.yaml"
+        if cv_merge.exists():
+            cv_merge.write_text(
+                "# Profile Enhancement Merge Template for Clash Verge\n"
+                "# 覆盖 Clash Verge Rev 内置 TUN 增强在 ipv6: true 时强写的 dns.ipv6: true，保留顶层 ipv6: true。\n"
+                "dns:\n"
+                "  ipv6: false\n",
+                encoding="utf-8",
+            )
+            os.chmod(cv_merge, 0o600)
+            print(f"Synced profile-scoped merge (dns.ipv6: false) to {cv_merge}")
 
 
 def main() -> None:
@@ -1097,16 +1182,19 @@ def main() -> None:
     parser.add_argument(
         "--export-templates",
         default=None,
-        help="Render sanitized open-source templates into this templates/ directory (skips CIDR fetch & Clash sync)",
+        help="Render sanitized open-source templates into this templates/ directory (ALWAYS reads bundled templates/.secrets.env.example; skips CIDR fetch & Clash sync)",
     )
     parser.add_argument("--no-sync-clash", action="store_true", help="Do not sync to local Clash Verge Rev profile")
     args = parser.parse_args()
 
-    root = Path(args.root).resolve()
-    env_path = Path(args.env).resolve() if args.env else (root / ".secrets.env")
-    e = load_env(env_path)
-
     if args.export_templates:
+        example_env = (Path(__file__).resolve().parents[1] / "templates" / ".secrets.env.example").resolve()
+        if args.env is not None and Path(args.env).resolve() != example_env:
+            raise SystemExit(
+                f"ERROR: --export-templates refuses custom --env ({args.env}) to prevent secret leaks; "
+                f"it always reads {example_env}."
+            )
+        e = load_env(example_env)
         tpl_root = Path(args.export_templates).resolve()
         render_all(
             e,
@@ -1118,6 +1206,9 @@ def main() -> None:
         )
         print(f"Exported sanitized templates to {tpl_root}")
     else:
+        root = Path(args.root).resolve()
+        env_path = Path(args.env).resolve() if args.env else (root / ".secrets.env")
+        e = load_env(env_path)
         render_all(
             e,
             server_dir=root / "secrets" / "rendered",
