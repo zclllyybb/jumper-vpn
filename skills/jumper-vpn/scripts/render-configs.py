@@ -63,8 +63,20 @@ LARK_PROXY_GROUP = f"""  - name: "{LARK_GROUP_NAME}"
       - "🇺🇸 DAILY-1Hop-REALITY (LA)"
       - "🌐 日常美区组\""""
 
-LARK_RULES = (
-    "  # 国际版 Lark 专用域名（排在 cn_domain 之前，避开 MetaCubeX cn.mrs 收录 larksuite.com 导致的 pf 死锁，不消耗住宅配额；国内飞书 feishu.cn / 普通 larkoffice.com 仍走直连）\n"
+LARK_CN_ACCEL_DOMAINS = {"larksuite.com"}
+
+LARK_MAC_RULES = (
+    "  # 国际版 Lark 专用域名（排在 cn_domain 之前，不消耗住宅配额；larksuite.com 通过 AND(cn_ip) 让带字节境内加速专线的视频/文件/API 子域直连，无国内入口的海外 Akamai 子域自动走代理永不撞 pf 死锁；国内飞书 feishu.cn / 普通 larkoffice.com 仍走直连）\n"
+    + "\n".join(
+        f"  - AND,((DOMAIN-SUFFIX,{d}),(RULE-SET,cn_ip)),DIRECT\n  - DOMAIN-SUFFIX,{d},{LARK_GROUP_NAME}"
+        if d in LARK_CN_ACCEL_DOMAINS
+        else f"  - DOMAIN-SUFFIX,{d},{LARK_GROUP_NAME}"
+        for d in LARK_DOMAINS
+    )
+)
+
+LARK_IOS_RULES = (
+    "  # 国际版 Lark 专用域名（排在 cn_domain 之前，不消耗住宅配额；国内飞书 feishu.cn / 普通 larkoffice.com 仍走直连）\n"
     + "\n".join(f"  - DOMAIN-SUFFIX,{d},{LARK_GROUP_NAME}" for d in LARK_DOMAINS)
 )
 
@@ -681,7 +693,9 @@ def render_all(
 
     lark_fake_ip_rule_lines = "\n".join(f"    - DOMAIN-SUFFIX,{d},fake-ip" for d in LARK_DOMAINS)
     lark_nameserver_policy_lines = "\n".join(
-        f'    "+.{d}":\n      - "https://1.1.1.1/dns-query#{LARK_GROUP_NAME}"'
+        f'    "+.{d}":\n      - https://223.5.5.5/dns-query\n      - https://1.12.12.12/dns-query'
+        if d in LARK_CN_ACCEL_DOMAINS
+        else f'    "+.{d}":\n      - "https://1.1.1.1/dns-query#{LARK_GROUP_NAME}"'
         for d in LARK_DOMAINS
     )
     apple_cn_cdn_fake_ip_rule_lines = "\n".join(
@@ -963,7 +977,7 @@ rules:
 
 {DEV_DOWNLOAD_RULES}
 
-{LARK_RULES}
+{LARK_MAC_RULES}
 
 {apple_cn_cdn_mac_rules}
 
@@ -1104,7 +1118,7 @@ rules:
 
 {STREAMING_RULES}
 
-{LARK_RULES}
+{LARK_IOS_RULES}
 
 {apple_cn_cdn_ios_rules}
 

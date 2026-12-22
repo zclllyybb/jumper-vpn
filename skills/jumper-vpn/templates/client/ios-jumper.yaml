@@ -400,7 +400,7 @@ rules:
   - DOMAIN-SUFFIX,disneyplus.com,🎬 流媒体与大流量
   - DOMAIN-SUFFIX,vimeo.com,🎬 流媒体与大流量
 
-  # 国际版 Lark 专用域名（排在 cn_domain 之前，避开 MetaCubeX cn.mrs 收录 larksuite.com 导致的 pf 死锁，不消耗住宅配额；国内飞书 feishu.cn / 普通 larkoffice.com 仍走直连）
+  # 国际版 Lark 专用域名（排在 cn_domain 之前，不消耗住宅配额；国内飞书 feishu.cn / 普通 larkoffice.com 仍走直连）
   - DOMAIN-SUFFIX,larksuite.com,💼 国际办公 (Lark)
   - DOMAIN-SUFFIX,larksuitecdn.com,💼 国际办公 (Lark)
   - DOMAIN-SUFFIX,larksuitepkg.com,💼 国际办公 (Lark)
