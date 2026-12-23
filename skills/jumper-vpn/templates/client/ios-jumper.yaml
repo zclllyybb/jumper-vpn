@@ -409,6 +409,7 @@ rules:
   - DOMAIN-SUFFIX,larkplatform.us,💼 国际办公 (Lark)
   - DOMAIN-SUFFIX,larkmeetings.com,💼 国际办公 (Lark)
   - DOMAIN-SUFFIX,usttp.larkoffice.com,💼 国际办公 (Lark)
+  - DOMAIN-SUFFIX,rtc-us-ttp.com,💼 国际办公 (Lark)
 
   # Apple 系统更新 / App Store 国内 CDN 直连加速（国内 DoH 就近解析至运营商 CDN，不消耗住宅配额；保留 gdmf/osrecovery 等海外控制接口走默认策略）
   - DOMAIN,updates.cdn-apple.com,DIRECT

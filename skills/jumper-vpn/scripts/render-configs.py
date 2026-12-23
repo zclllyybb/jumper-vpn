@@ -54,6 +54,7 @@ LARK_DOMAINS = [
     "larkplatform.us",
     "larkmeetings.com",
     "usttp.larkoffice.com",
+    "rtc-us-ttp.com",
 ]
 
 LARK_PROXY_GROUP = f"""  - name: "{LARK_GROUP_NAME}"
@@ -1013,6 +1014,8 @@ rules:
   - RULE-SET,cn_ip,DIRECT,no-resolve
   # 放行中国大陆原生 IPv6（抖音等 HTTPDNS 2409::/16），但显式丢弃一切海外 IPv6 防止绕过代理或直连泄漏
   - IP-CIDR6,::/0,REJECT,no-resolve
+  # 国际版 Lark 桌面端兜底（承接 Lark Helper (Iron) 会议 ByteRTC 海外裸 IPv4 音视频流及未知 RTC 域名，避免绕去洛杉矶住宅 IP；排在 VAULT 敏感域名与 cn_domain/cn_ip 之后）
+  - PROCESS-PATH-REGEX,/Applications/LarkSuite\\.app/,💼 国际办公 (Lark)
   # 桌面端与移动端拉齐：其余一切海外未知域名/IP/第三方风控 SDK 全部锁死洛杉矶住宅 IP，杜绝混进机房 IP
   - MATCH,🏦 受保护通道(纯住宅)
 """

@@ -60,6 +60,7 @@ dns:
     - DOMAIN-SUFFIX,larkplatform.us,fake-ip
     - DOMAIN-SUFFIX,larkmeetings.com,fake-ip
     - DOMAIN-SUFFIX,usttp.larkoffice.com,fake-ip
+    - DOMAIN-SUFFIX,rtc-us-ttp.com,fake-ip
     # 3. Apple 更新/App Store 国内 CDN 显式走 fake-ip（压过 cn_domain 中 mzstatic.com，屏蔽 *.akadns.net/*.aaplimg.com 中间 CNAME 被 mDNSResponder 追查后掉进住宅通道）
     - DOMAIN,updates.cdn-apple.com,fake-ip
     - DOMAIN,updates-http.cdn-apple.com,fake-ip
@@ -130,6 +131,8 @@ dns:
     "+.larkmeetings.com":
       - "https://1.1.1.1/dns-query#💼 国际办公 (Lark)"
     "+.usttp.larkoffice.com":
+      - "https://1.1.1.1/dns-query#💼 国际办公 (Lark)"
+    "+.rtc-us-ttp.com":
       - "https://1.1.1.1/dns-query#💼 国际办公 (Lark)"
     # Apple 更新 / App Store 国内 CDN 必须排在 rule-set:geolocation_not_cn 之前，确保通过国内 DoH 拿到本机运营商就近 CDN IP
     "updates.cdn-apple.com":
@@ -642,6 +645,7 @@ rules:
   - DOMAIN-SUFFIX,larkplatform.us,💼 国际办公 (Lark)
   - DOMAIN-SUFFIX,larkmeetings.com,💼 国际办公 (Lark)
   - DOMAIN-SUFFIX,usttp.larkoffice.com,💼 国际办公 (Lark)
+  - DOMAIN-SUFFIX,rtc-us-ttp.com,💼 国际办公 (Lark)
 
   # Apple 系统更新 / App Store / Xcode 国内 CDN 下载加速（经国内 DoH 解析命中 cn_ip 时优先直连，未命中时自动切新加坡绝不烧住宅配额；pf 仍作为最终物理兜底）
   - AND,((DOMAIN,updates.cdn-apple.com),(RULE-SET,cn_ip)),DIRECT
@@ -703,5 +707,7 @@ rules:
   - RULE-SET,cn_ip,DIRECT,no-resolve
   # 放行中国大陆原生 IPv6（抖音等 HTTPDNS 2409::/16），但显式丢弃一切海外 IPv6 防止绕过代理或直连泄漏
   - IP-CIDR6,::/0,REJECT,no-resolve
+  # 国际版 Lark 桌面端兜底（承接 Lark Helper (Iron) 会议 ByteRTC 海外裸 IPv4 音视频流及未知 RTC 域名，避免绕去洛杉矶住宅 IP；排在 VAULT 敏感域名与 cn_domain/cn_ip 之后）
+  - PROCESS-PATH-REGEX,/Applications/LarkSuite\.app/,💼 国际办公 (Lark)
   # 桌面端与移动端拉齐：其余一切海外未知域名/IP/第三方风控 SDK 全部锁死洛杉矶住宅 IP，杜绝混进机房 IP
   - MATCH,🏦 受保护通道(纯住宅)
