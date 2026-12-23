@@ -1,5 +1,7 @@
 # Jumper VPN Skill
 
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
+
 一套可直接交给 AI Coding Agent（Antigravity / Claude Code / Codex 等）协作部署的**自建跨境住宅出口 VPN 方案与 Skill**，专为解决中国大陆（尤其是中国移动家宽 / 5G 双栈网络）稳定、零漏 IP 访问 Claude（Desktop / CLI / iOS App）、Codex、美区金融服务而设计。
 
 > **设计原则：只给一套经过生产实战验证的默认最优组合，不做选择困难症菜单。**
@@ -77,3 +79,9 @@ Agent 会按 `SKILL.md` 的 6 个阶段一步步推进，在需要人类注册/�
 - 本仓库内所有模板与脚本均不含任何真实密钥、IP、域名或账号。
 - 实际部署生成的 `.secrets.env`、`secrets/`、`client/generated/` 包含私钥与节点凭据，已在 `.gitignore` 中严格忽略，**切勿提交到公开仓库**。
 - 传输手机端 `ios-jumper.yaml` 时，仅使用本机 **AirDrop**，切勿上传到公网订阅链接或第三方网盘。
+
+---
+
+## License
+
+本项目采用 [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)（SPDX: `LicenseRef-MITNC-1.0`）。
