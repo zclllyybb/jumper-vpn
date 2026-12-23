@@ -60,22 +60,22 @@ dns:
     - DOMAIN-SUFFIX,larkplatform.us,fake-ip
     - DOMAIN-SUFFIX,larkmeetings.com,fake-ip
     - DOMAIN-SUFFIX,usttp.larkoffice.com,fake-ip
-    # 3. 通用单标签 NTP 域名 -> real-ip
+    # 3. Apple 更新/App Store 国内 CDN 显式走 fake-ip（压过 cn_domain 中 mzstatic.com，屏蔽 *.akadns.net/*.aaplimg.com 中间 CNAME 被 mDNSResponder 追查后掉进住宅通道）
+    - DOMAIN,updates.cdn-apple.com,fake-ip
+    - DOMAIN,updates-http.cdn-apple.com,fake-ip
+    - DOMAIN,swcdn.apple.com,fake-ip
+    - DOMAIN,swdist.apple.com,fake-ip
+    - DOMAIN,swscan.apple.com,fake-ip
+    - DOMAIN,mesu.apple.com,fake-ip
+    - DOMAIN,oscdn.apple.com,fake-ip
+    - DOMAIN,appldnld.apple.com,fake-ip
+    - DOMAIN,osxapps.itunes.apple.com,fake-ip
+    - DOMAIN,iosapps.itunes.apple.com,fake-ip
+    - DOMAIN,su.itunes.apple.com,fake-ip
+    - DOMAIN,download.developer.apple.com,fake-ip
+    - DOMAIN-SUFFIX,mzstatic.com,fake-ip
+    # 4. 通用单标签 NTP 域名、国内补充域名与 cn_domain -> real-ip
     - 'DOMAIN-REGEX,^(time|ntp)\.[^.]+\.com$,real-ip'
-    # 4. Apple 更新/App Store 国内 CDN、国内补充域名与 cn_domain -> real-ip
-    - DOMAIN,updates.cdn-apple.com,real-ip
-    - DOMAIN,updates-http.cdn-apple.com,real-ip
-    - DOMAIN,swcdn.apple.com,real-ip
-    - DOMAIN,swdist.apple.com,real-ip
-    - DOMAIN,swscan.apple.com,real-ip
-    - DOMAIN,mesu.apple.com,real-ip
-    - DOMAIN,oscdn.apple.com,real-ip
-    - DOMAIN,appldnld.apple.com,real-ip
-    - DOMAIN,osxapps.itunes.apple.com,real-ip
-    - DOMAIN,iosapps.itunes.apple.com,real-ip
-    - DOMAIN,su.itunes.apple.com,real-ip
-    - DOMAIN,download.developer.apple.com,real-ip
-    - DOMAIN-SUFFIX,mzstatic.com,real-ip
     - DOMAIN-SUFFIX,snssdk.com,real-ip
     - DOMAIN-SUFFIX,ctobsnssdk.com,real-ip
     - DOMAIN-SUFFIX,ttdns1.com,real-ip
@@ -580,6 +580,26 @@ rules:
   - DOMAIN-SUFFIX,crates.io,⚡ 亚太开发高速
   - DOMAIN-SUFFIX,rust-lang.org,⚡ 亚太开发高速
   - DOMAIN-SUFFIX,golang.org,⚡ 亚太开发高速
+  - DOMAIN,go.dev,⚡ 亚太开发高速
+  - DOMAIN,dl.google.com,⚡ 亚太开发高速
+  - DOMAIN,ftpmirror.gnu.org,⚡ 亚太开发高速
+  - DOMAIN,ftp.gnu.org,⚡ 亚太开发高速
+  - DOMAIN,download.savannah.gnu.org,⚡ 亚太开发高速
+  - DOMAIN,alpha.gnu.org,⚡ 亚太开发高速
+  - DOMAIN,downloads.sourceforge.net,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,dl.sourceforge.net,⚡ 亚太开发高速
+  - DOMAIN,git.code.sf.net,⚡ 亚太开发高速
+  - DOMAIN,www.apache.org,⚡ 亚太开发高速
+  - DOMAIN,downloads.apache.org,⚡ 亚太开发高速
+  - DOMAIN,dlcdn.apache.org,⚡ 亚太开发高速
+  - DOMAIN,archive.apache.org,⚡ 亚太开发高速
+  - DOMAIN,repo.maven.apache.org,⚡ 亚太开发高速
+  - DOMAIN,mirrors.edge.kernel.org,⚡ 亚太开发高速
+  - DOMAIN,mirrors.kernel.org,⚡ 亚太开发高速
+  - DOMAIN,cdn.kernel.org,⚡ 亚太开发高速
+  - DOMAIN,git.kernel.org,⚡ 亚太开发高速
+  - DOMAIN,registry.gitlab.com,⚡ 亚太开发高速
+  - DOMAIN,releases.hashicorp.com,⚡ 亚太开发高速
   - DOMAIN-SUFFIX,maven.org,⚡ 亚太开发高速
   - DOMAIN-SUFFIX,gradle.org,⚡ 亚太开发高速
   - DOMAIN-SUFFIX,rubygems.org,⚡ 亚太开发高速
@@ -623,7 +643,7 @@ rules:
   - DOMAIN-SUFFIX,larkmeetings.com,💼 国际办公 (Lark)
   - DOMAIN-SUFFIX,usttp.larkoffice.com,💼 国际办公 (Lark)
 
-  # Apple 系统更新 / App Store / Xcode 国内 CDN 下载加速（仅当国内 DNS 解析命中 cn_ip 时直连，与 pf <cn_v4> 同源永不死锁；若回退非国内 IP 自动切新加坡，绝不烧住宅配额）
+  # Apple 系统更新 / App Store / Xcode 国内 CDN 下载加速（经国内 DoH 解析命中 cn_ip 时优先直连，未命中时自动切新加坡绝不烧住宅配额；pf 仍作为最终物理兜底）
   - AND,((DOMAIN,updates.cdn-apple.com),(RULE-SET,cn_ip)),DIRECT
   - DOMAIN,updates.cdn-apple.com,⚡ 亚太开发高速
   - AND,((DOMAIN,updates-http.cdn-apple.com),(RULE-SET,cn_ip)),DIRECT

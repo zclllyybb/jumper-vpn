@@ -81,9 +81,10 @@ LARK_IOS_RULES = (
 )
 
 # Apple OS update & App Store / Xcode large-download CDNs served from Mainland China ISP edges.
-# Single source of truth for macOS (real-ip + CN DoH + AND(cn_ip)->DIRECT with SG fallback for PF safety)
-# and iOS Stash (fake-ip-filter + DIRECT). Control/recovery domains (gdmf/osrecovery/swdownload.apple.com)
-# resolve to non-CN 17.x IPs and are intentionally excluded.
+# Single source of truth for macOS (fake-ip to block *.akadns.net/*.aaplimg.com CNAME leaks + CN DoH
+# + AND(cn_ip)->DIRECT with SG fallback, with pf as final fail-closed guard) and iOS Stash
+# (legacy fake-ip-filter + DIRECT, kept unchanged). Control/recovery domains
+# (gdmf/osrecovery/swdownload.apple.com) resolve to non-CN 17.x IPs and are intentionally excluded.
 APPLE_CN_CDN_EXACT_DOMAINS = [
     "updates.cdn-apple.com",
     "updates-http.cdn-apple.com",
@@ -160,10 +161,16 @@ def load_env(path: Path) -> dict[str, str]:
     return env
 
 
-def write_json(path: Path, data: dict, mode: int = 0o600) -> None:
+def write_text_if_changed(path: Path, content: str, mode: int) -> None:
+    if path.exists() and path.read_text(encoding="utf-8") == content:
+        return
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    path.write_text(content, encoding="utf-8")
     os.chmod(path, mode)
+
+
+def write_json(path: Path, data: dict, mode: int = 0o600) -> None:
+    write_text_if_changed(path, json.dumps(data, indent=2) + "\n", mode)
 
 
 def build_media_rule_providers(proxy_name: str | None = None) -> str:
@@ -434,6 +441,26 @@ DEV_DOWNLOAD_RULES = """  # 高流量开发下载/包源/容器镜像/开源模�
   - DOMAIN-SUFFIX,crates.io,⚡ 亚太开发高速
   - DOMAIN-SUFFIX,rust-lang.org,⚡ 亚太开发高速
   - DOMAIN-SUFFIX,golang.org,⚡ 亚太开发高速
+  - DOMAIN,go.dev,⚡ 亚太开发高速
+  - DOMAIN,dl.google.com,⚡ 亚太开发高速
+  - DOMAIN,ftpmirror.gnu.org,⚡ 亚太开发高速
+  - DOMAIN,ftp.gnu.org,⚡ 亚太开发高速
+  - DOMAIN,download.savannah.gnu.org,⚡ 亚太开发高速
+  - DOMAIN,alpha.gnu.org,⚡ 亚太开发高速
+  - DOMAIN,downloads.sourceforge.net,⚡ 亚太开发高速
+  - DOMAIN-SUFFIX,dl.sourceforge.net,⚡ 亚太开发高速
+  - DOMAIN,git.code.sf.net,⚡ 亚太开发高速
+  - DOMAIN,www.apache.org,⚡ 亚太开发高速
+  - DOMAIN,downloads.apache.org,⚡ 亚太开发高速
+  - DOMAIN,dlcdn.apache.org,⚡ 亚太开发高速
+  - DOMAIN,archive.apache.org,⚡ 亚太开发高速
+  - DOMAIN,repo.maven.apache.org,⚡ 亚太开发高速
+  - DOMAIN,mirrors.edge.kernel.org,⚡ 亚太开发高速
+  - DOMAIN,mirrors.kernel.org,⚡ 亚太开发高速
+  - DOMAIN,cdn.kernel.org,⚡ 亚太开发高速
+  - DOMAIN,git.kernel.org,⚡ 亚太开发高速
+  - DOMAIN,registry.gitlab.com,⚡ 亚太开发高速
+  - DOMAIN,releases.hashicorp.com,⚡ 亚太开发高速
   - DOMAIN-SUFFIX,maven.org,⚡ 亚太开发高速
   - DOMAIN-SUFFIX,gradle.org,⚡ 亚太开发高速
   - DOMAIN-SUFFIX,rubygems.org,⚡ 亚太开发高速
@@ -699,8 +726,8 @@ def render_all(
         for d in LARK_DOMAINS
     )
     apple_cn_cdn_fake_ip_rule_lines = "\n".join(
-        [f"    - DOMAIN,{d},real-ip" for d in APPLE_CN_CDN_EXACT_DOMAINS]
-        + [f"    - DOMAIN-SUFFIX,{d},real-ip" for d in APPLE_CN_CDN_SUFFIX_DOMAINS]
+        [f"    - DOMAIN,{d},fake-ip" for d in APPLE_CN_CDN_EXACT_DOMAINS]
+        + [f"    - DOMAIN-SUFFIX,{d},fake-ip" for d in APPLE_CN_CDN_SUFFIX_DOMAINS]
     )
     apple_cn_cdn_fake_ip_filter_lines = "\n".join(
         [f'    - "{d}"' for d in APPLE_CN_CDN_EXACT_DOMAINS]
@@ -717,7 +744,7 @@ def render_all(
         ]
     )
     apple_cn_cdn_mac_rules = (
-        "  # Apple 系统更新 / App Store / Xcode 国内 CDN 下载加速（仅当国内 DNS 解析命中 cn_ip 时直连，与 pf <cn_v4> 同源永不死锁；若回退非国内 IP 自动切新加坡，绝不烧住宅配额）\n"
+        "  # Apple 系统更新 / App Store / Xcode 国内 CDN 下载加速（经国内 DoH 解析命中 cn_ip 时优先直连，未命中时自动切新加坡绝不烧住宅配额；pf 仍作为最终物理兜底）\n"
         + "\n".join(
             [
                 f"  - AND,((DOMAIN,{d}),(RULE-SET,cn_ip)),DIRECT\n  - DOMAIN,{d},⚡ 亚太开发高速"
@@ -804,10 +831,10 @@ dns:
     - DOMAIN-SUFFIX,home.arpa,real-ip
     # 2. 国际版 Lark 显式优先走 fake-ip（压过 cn_domain 与通用 NTP，消除 223.5.5.5 解析与 acc-edge.com CNAME 劫持）
 {lark_fake_ip_rule_lines}
-    # 3. 通用单标签 NTP 域名 -> real-ip
-    - 'DOMAIN-REGEX,^(time|ntp)\\.[^.]+\\.com$,real-ip'
-    # 4. Apple 更新/App Store 国内 CDN、国内补充域名与 cn_domain -> real-ip
+    # 3. Apple 更新/App Store 国内 CDN 显式走 fake-ip（压过 cn_domain 中 mzstatic.com，屏蔽 *.akadns.net/*.aaplimg.com 中间 CNAME 被 mDNSResponder 追查后掉进住宅通道）
 {apple_cn_cdn_fake_ip_rule_lines}
+    # 4. 通用单标签 NTP 域名、国内补充域名与 cn_domain -> real-ip
+    - 'DOMAIN-REGEX,^(time|ntp)\\.[^.]+\\.com$,real-ip'
 {cn_fake_ip_rule_lines}
     # 5. 其余一切海外域名 -> fake-ip
     - MATCH,fake-ip
@@ -990,8 +1017,7 @@ rules:
   - MATCH,🏦 受保护通道(纯住宅)
 """
     mihomo_path = client_dir / "mihomo-jumper.yaml"
-    mihomo_path.write_text(mihomo_yaml, encoding="utf-8")
-    os.chmod(mihomo_path, file_mode)
+    write_text_if_changed(mihomo_path, mihomo_yaml, file_mode)
 
     # 7b. Clean iOS / iPadOS Stash 3.6+ Profile
     ios_yaml = f"""# Jumper — Clean Stash 3.6+ Profile (iOS / iPadOS)
@@ -1131,8 +1157,7 @@ rules:
   - MATCH,🏦 受保护通道(纯住宅)
 """
     ios_path = client_dir / "ios-jumper.yaml"
-    ios_path.write_text(ios_yaml, encoding="utf-8")
-    os.chmod(ios_path, file_mode)
+    write_text_if_changed(ios_path, ios_yaml, file_mode)
 
     # 8. macOS PF Fail-Closed Kill-Switch artifacts (NEVER auto-enabled)
     if not template_mode:
@@ -1202,8 +1227,7 @@ block return out quick inet ! tagged JUMPER_OK
 block return out quick inet6 ! tagged JUMPER_OK
 """
     pf_anchor_path = pf_dir / "com.jumper.killswitch"
-    pf_anchor_path.write_text(pf_anchor, encoding="utf-8")
-    os.chmod(pf_anchor_path, 0o644)
+    write_text_if_changed(pf_anchor_path, pf_anchor, 0o644)
 
     pf_plist = """<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -1226,8 +1250,7 @@ block return out quick inet6 ! tagged JUMPER_OK
 </plist>
 """
     pf_plist_path = pf_dir / "com.jumper.pf-killswitch.plist"
-    pf_plist_path.write_text(pf_plist, encoding="utf-8")
-    os.chmod(pf_plist_path, 0o644)
+    write_text_if_changed(pf_plist_path, pf_plist, 0o644)
 
     if sync_clash_verge and not template_mode:
         cv_profiles_dir = (
