@@ -420,6 +420,16 @@ rules:
   - IP-CIDR,52.112.0.0/14,💼 国际办公 (Lark),no-resolve
   - IP-CIDR,52.122.0.0/15,💼 国际办公 (Lark),no-resolve
 
+  # Google Meet 会议信令、TURN SNI 与官方纯 IPv4 媒体段（Workspace + 个人账号；走新加坡 GCP 骨干直入 Google 边缘，保留 accounts/clients6 等认证风控域在纯住宅；不放行 IPv6 段以便本地 0ms 切 IPv4）
+  - DOMAIN-SUFFIX,meet.google.com,💼 国际办公 (Lark)
+  - DOMAIN-SUFFIX,turns.goog,💼 国际办公 (Lark)
+  - DOMAIN,meetings.googleapis.com,💼 国际办公 (Lark)
+  - DOMAIN,hangouts.googleapis.com,💼 国际办公 (Lark)
+  - DOMAIN,meet.googleapis.com,💼 国际办公 (Lark)
+  - IP-CIDR,74.125.250.0/24,💼 国际办公 (Lark),no-resolve
+  - IP-CIDR,74.125.247.128/32,💼 国际办公 (Lark),no-resolve
+  - IP-CIDR,142.250.82.0/24,💼 国际办公 (Lark),no-resolve
+
   # Apple 系统更新 / App Store 国内 CDN 直连加速（国内 DoH 就近解析至运营商 CDN，不消耗住宅配额；保留 gdmf/osrecovery 等海外控制接口走默认策略）
   - DOMAIN,updates.cdn-apple.com,DIRECT
   - DOMAIN,updates-http.cdn-apple.com,DIRECT

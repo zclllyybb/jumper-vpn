@@ -105,6 +105,37 @@ TEAMS_MEETING_RULES = (
     )
 )
 
+# Google Meet dedicated signaling/API/TURN domains + official IPv4 media ranges
+# (Google Workspace Admin Help 1279090 Step 2 & Step 3).
+# Intentionally excludes IPv6 media CIDRs (SG servers reject IPv6; local IP-CIDR6,::/0,REJECT
+# triggers 0ms WebRTC ICE IPv4 fallback) and excludes shared Google auth/BotGuard/AI domains
+# (accounts.google.com, clients6.google.com, googleapis.com) which stay locked to VAULT.
+GOOGLE_MEET_SUFFIX_DOMAINS = [
+    "meet.google.com",
+    "turns.goog",
+]
+
+GOOGLE_MEET_EXACT_DOMAINS = [
+    "meetings.googleapis.com",
+    "hangouts.googleapis.com",
+    "meet.googleapis.com",
+]
+
+GOOGLE_MEET_MEDIA_CIDRS = [
+    "74.125.250.0/24",
+    "74.125.247.128/32",
+    "142.250.82.0/24",
+]
+
+GOOGLE_MEET_RULES = (
+    "  # Google Meet 会议信令、TURN SNI 与官方纯 IPv4 媒体段（Workspace + 个人账号；走新加坡 GCP 骨干直入 Google 边缘，保留 accounts/clients6 等认证风控域在纯住宅；不放行 IPv6 段以便本地 0ms 切 IPv4）\n"
+    + "\n".join(
+        [f"  - DOMAIN-SUFFIX,{d},{LARK_GROUP_NAME}" for d in GOOGLE_MEET_SUFFIX_DOMAINS]
+        + [f"  - DOMAIN,{d},{LARK_GROUP_NAME}" for d in GOOGLE_MEET_EXACT_DOMAINS]
+        + [f"  - IP-CIDR,{cidr},{LARK_GROUP_NAME},no-resolve" for cidr in GOOGLE_MEET_MEDIA_CIDRS]
+    )
+)
+
 # Microsoft desktop static installer CDNs with Mainland China ISP edges (macOS only; login/auth domains stay untouched).
 MS_CN_CDN_EXACT_DOMAINS = [
     "download.microsoft.com",
@@ -755,13 +786,23 @@ def render_all(
     write_json(server_dir / "sg-hy2.json", sg_hy2, mode=file_mode)
 
     lark_fake_ip_rule_lines = "\n".join(
-        f"    - DOMAIN-SUFFIX,{d},fake-ip" for d in (LARK_DOMAINS + TEAMS_MEETING_DOMAINS)
+        [
+            f"    - DOMAIN-SUFFIX,{d},fake-ip"
+            for d in (LARK_DOMAINS + TEAMS_MEETING_DOMAINS + GOOGLE_MEET_SUFFIX_DOMAINS)
+        ]
+        + [f"    - DOMAIN,{d},fake-ip" for d in GOOGLE_MEET_EXACT_DOMAINS]
     )
     lark_nameserver_policy_lines = "\n".join(
-        f'    "+.{d}":\n      - https://223.5.5.5/dns-query\n      - https://1.12.12.12/dns-query'
-        if d in LARK_CN_ACCEL_DOMAINS
-        else f'    "+.{d}":\n      - "https://1.1.1.1/dns-query#{LARK_GROUP_NAME}"'
-        for d in (LARK_DOMAINS + TEAMS_MEETING_DOMAINS)
+        [
+            f'    "+.{d}":\n      - https://223.5.5.5/dns-query\n      - https://1.12.12.12/dns-query'
+            if d in LARK_CN_ACCEL_DOMAINS
+            else f'    "+.{d}":\n      - "https://1.1.1.1/dns-query#{LARK_GROUP_NAME}"'
+            for d in (LARK_DOMAINS + TEAMS_MEETING_DOMAINS + GOOGLE_MEET_SUFFIX_DOMAINS)
+        ]
+        + [
+            f'    "{d}":\n      - "https://1.1.1.1/dns-query#{LARK_GROUP_NAME}"'
+            for d in GOOGLE_MEET_EXACT_DOMAINS
+        ]
     )
     apple_cn_cdn_fake_ip_rule_lines = "\n".join(
         [f"    - DOMAIN,{d},fake-ip" for d in APPLE_CN_CDN_EXACT_DOMAINS]
@@ -1062,6 +1103,8 @@ rules:
 
 {TEAMS_MEETING_RULES}
 
+{GOOGLE_MEET_RULES}
+
 {apple_cn_cdn_mac_rules}
 
 {ms_cn_cdn_mac_rules}
@@ -1208,6 +1251,8 @@ rules:
 {LARK_IOS_RULES}
 
 {TEAMS_MEETING_RULES}
+
+{GOOGLE_MEET_RULES}
 
 {apple_cn_cdn_ios_rules}
 

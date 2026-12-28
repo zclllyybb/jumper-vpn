@@ -66,6 +66,11 @@ dns:
     - DOMAIN-SUFFIX,teams.live.com,fake-ip
     - DOMAIN-SUFFIX,lync.com,fake-ip
     - DOMAIN-SUFFIX,skype.com,fake-ip
+    - DOMAIN-SUFFIX,meet.google.com,fake-ip
+    - DOMAIN-SUFFIX,turns.goog,fake-ip
+    - DOMAIN,meetings.googleapis.com,fake-ip
+    - DOMAIN,hangouts.googleapis.com,fake-ip
+    - DOMAIN,meet.googleapis.com,fake-ip
     # 3. Apple / Microsoft 国内 CDN 显式走 fake-ip（压过 cn_domain 中 mzstatic.com，屏蔽 *.akadns.net/*.aaplimg.com 等中间 CNAME 被 mDNSResponder 追查后掉进住宅通道）
     - DOMAIN,updates.cdn-apple.com,fake-ip
     - DOMAIN,updates-http.cdn-apple.com,fake-ip
@@ -152,6 +157,16 @@ dns:
     "+.lync.com":
       - "https://1.1.1.1/dns-query#💼 国际办公 (Lark)"
     "+.skype.com":
+      - "https://1.1.1.1/dns-query#💼 国际办公 (Lark)"
+    "+.meet.google.com":
+      - "https://1.1.1.1/dns-query#💼 国际办公 (Lark)"
+    "+.turns.goog":
+      - "https://1.1.1.1/dns-query#💼 国际办公 (Lark)"
+    "meetings.googleapis.com":
+      - "https://1.1.1.1/dns-query#💼 国际办公 (Lark)"
+    "hangouts.googleapis.com":
+      - "https://1.1.1.1/dns-query#💼 国际办公 (Lark)"
+    "meet.googleapis.com":
       - "https://1.1.1.1/dns-query#💼 国际办公 (Lark)"
     # Apple / Microsoft 国内 CDN 必须排在 rule-set:geolocation_not_cn 之前，确保通过国内 DoH 拿到本机运营商就近 CDN IP
     "updates.cdn-apple.com":
@@ -689,6 +704,16 @@ rules:
   - DOMAIN-SUFFIX,skype.com,💼 国际办公 (Lark)
   - IP-CIDR,52.112.0.0/14,💼 国际办公 (Lark),no-resolve
   - IP-CIDR,52.122.0.0/15,💼 国际办公 (Lark),no-resolve
+
+  # Google Meet 会议信令、TURN SNI 与官方纯 IPv4 媒体段（Workspace + 个人账号；走新加坡 GCP 骨干直入 Google 边缘，保留 accounts/clients6 等认证风控域在纯住宅；不放行 IPv6 段以便本地 0ms 切 IPv4）
+  - DOMAIN-SUFFIX,meet.google.com,💼 国际办公 (Lark)
+  - DOMAIN-SUFFIX,turns.goog,💼 国际办公 (Lark)
+  - DOMAIN,meetings.googleapis.com,💼 国际办公 (Lark)
+  - DOMAIN,hangouts.googleapis.com,💼 国际办公 (Lark)
+  - DOMAIN,meet.googleapis.com,💼 国际办公 (Lark)
+  - IP-CIDR,74.125.250.0/24,💼 国际办公 (Lark),no-resolve
+  - IP-CIDR,74.125.247.128/32,💼 国际办公 (Lark),no-resolve
+  - IP-CIDR,142.250.82.0/24,💼 国际办公 (Lark),no-resolve
 
   # Apple 系统更新 / App Store / Xcode 国内 CDN 下载加速（经国内 DoH 解析命中 cn_ip 时优先直连，未命中时自动切新加坡绝不烧住宅配额；pf 仍作为最终物理兜底）
   - AND,((DOMAIN,updates.cdn-apple.com),(RULE-SET,cn_ip)),DIRECT
