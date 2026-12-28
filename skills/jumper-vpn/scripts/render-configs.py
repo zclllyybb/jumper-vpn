@@ -81,6 +81,38 @@ LARK_IOS_RULES = (
     + "\n".join(f"  - DOMAIN-SUFFIX,{d},{LARK_GROUP_NAME}" for d in LARK_DOMAINS)
 )
 
+# Microsoft Teams meetings (official M365 Endpoint ID 11/12/127 + personal/guest teams.live.com).
+# Routed via 💼 国际办公 (Lark) (SG) so Traffic Manager assigns Azure Singapore media relays (52.114.x.x)
+# and UDP 3478-3481 bare-IPv4 media avoids high-latency LA residential detour & quota burn.
+TEAMS_MEETING_DOMAINS = [
+    "teams.microsoft.com",
+    "teams.cloud.microsoft",
+    "teams.live.com",
+    "lync.com",
+    "skype.com",
+]
+
+TEAMS_MEDIA_CIDRS = [
+    "52.112.0.0/14",
+    "52.122.0.0/15",
+]
+
+TEAMS_MEETING_RULES = (
+    "  # Microsoft Teams 会议信令与官方媒体中继段（M365 Endpoint ID 11/12/127；走新加坡让 GeoDNS 落 Azure 新加坡节点，同时覆盖客户端与浏览器开会，不烧住宅配额）\n"
+    + "\n".join(
+        [f"  - DOMAIN-SUFFIX,{d},{LARK_GROUP_NAME}" for d in TEAMS_MEETING_DOMAINS]
+        + [f"  - IP-CIDR,{cidr},{LARK_GROUP_NAME},no-resolve" for cidr in TEAMS_MEDIA_CIDRS]
+    )
+)
+
+# Microsoft desktop static installer CDNs with Mainland China ISP edges (macOS only; login/auth domains stay untouched).
+MS_CN_CDN_EXACT_DOMAINS = [
+    "download.microsoft.com",
+    "officecdn.microsoft.com",
+    "download.visualstudio.microsoft.com",
+    "vscode.download.prss.microsoft.com",
+]
+
 # Apple OS update & App Store / Xcode large-download CDNs served from Mainland China ISP edges.
 # Single source of truth for macOS (fake-ip to block *.akadns.net/*.aaplimg.com CNAME leaks + CN DoH
 # + AND(cn_ip)->DIRECT with SG fallback, with pf as final fail-closed guard) and iOS Stash
@@ -462,6 +494,9 @@ DEV_DOWNLOAD_RULES = """  # 高流量开发下载/包源/容器镜像/开源模�
   - DOMAIN,git.kernel.org,⚡ 亚太开发高速
   - DOMAIN,registry.gitlab.com,⚡ 亚太开发高速
   - DOMAIN,releases.hashicorp.com,⚡ 亚太开发高速
+  - DOMAIN,statics.teams.cdn.office.net,⚡ 亚太开发高速
+  - DOMAIN,officecdnmac.microsoft.com,⚡ 亚太开发高速
+  - DOMAIN,tunnel.cloudproxy.app,⚡ 亚太开发高速
   - DOMAIN-SUFFIX,maven.org,⚡ 亚太开发高速
   - DOMAIN-SUFFIX,gradle.org,⚡ 亚太开发高速
   - DOMAIN-SUFFIX,rubygems.org,⚡ 亚太开发高速
@@ -719,12 +754,14 @@ def render_all(
     }
     write_json(server_dir / "sg-hy2.json", sg_hy2, mode=file_mode)
 
-    lark_fake_ip_rule_lines = "\n".join(f"    - DOMAIN-SUFFIX,{d},fake-ip" for d in LARK_DOMAINS)
+    lark_fake_ip_rule_lines = "\n".join(
+        f"    - DOMAIN-SUFFIX,{d},fake-ip" for d in (LARK_DOMAINS + TEAMS_MEETING_DOMAINS)
+    )
     lark_nameserver_policy_lines = "\n".join(
         f'    "+.{d}":\n      - https://223.5.5.5/dns-query\n      - https://1.12.12.12/dns-query'
         if d in LARK_CN_ACCEL_DOMAINS
         else f'    "+.{d}":\n      - "https://1.1.1.1/dns-query#{LARK_GROUP_NAME}"'
-        for d in LARK_DOMAINS
+        for d in (LARK_DOMAINS + TEAMS_MEETING_DOMAINS)
     )
     apple_cn_cdn_fake_ip_rule_lines = "\n".join(
         [f"    - DOMAIN,{d},fake-ip" for d in APPLE_CN_CDN_EXACT_DOMAINS]
@@ -762,6 +799,20 @@ def render_all(
         + "\n".join(
             [f"  - DOMAIN,{d},DIRECT" for d in APPLE_CN_CDN_EXACT_DOMAINS]
             + [f"  - DOMAIN-SUFFIX,{d},DIRECT" for d in APPLE_CN_CDN_SUFFIX_DOMAINS]
+        )
+    )
+    ms_cn_cdn_fake_ip_rule_lines = "\n".join(
+        f"    - DOMAIN,{d},fake-ip" for d in MS_CN_CDN_EXACT_DOMAINS
+    )
+    ms_cn_cdn_nameserver_policy_lines = "\n".join(
+        f'    "{d}":\n      - https://223.5.5.5/dns-query\n      - https://1.12.12.12/dns-query'
+        for d in MS_CN_CDN_EXACT_DOMAINS
+    )
+    ms_cn_cdn_mac_rules = (
+        "  # Microsoft 桌面安装包 / VS Code 国内 CDN 加速（仅限纯静态分发主机，经国内 DoH 命中 cn_ip 时直连，未命中自动切新加坡；登录域不受影响）\n"
+        + "\n".join(
+            f"  - AND,((DOMAIN,{d}),(RULE-SET,cn_ip)),DIRECT\n  - DOMAIN,{d},⚡ 亚太开发高速"
+            for d in MS_CN_CDN_EXACT_DOMAINS
         )
     )
     cn_fake_ip_filter_lines = "\n".join(
@@ -832,8 +883,9 @@ dns:
     - DOMAIN-SUFFIX,home.arpa,real-ip
     # 2. 国际版 Lark 显式优先走 fake-ip（压过 cn_domain 与通用 NTP，消除 223.5.5.5 解析与 acc-edge.com CNAME 劫持）
 {lark_fake_ip_rule_lines}
-    # 3. Apple 更新/App Store 国内 CDN 显式走 fake-ip（压过 cn_domain 中 mzstatic.com，屏蔽 *.akadns.net/*.aaplimg.com 中间 CNAME 被 mDNSResponder 追查后掉进住宅通道）
+    # 3. Apple / Microsoft 国内 CDN 显式走 fake-ip（压过 cn_domain 中 mzstatic.com，屏蔽 *.akadns.net/*.aaplimg.com 等中间 CNAME 被 mDNSResponder 追查后掉进住宅通道）
 {apple_cn_cdn_fake_ip_rule_lines}
+{ms_cn_cdn_fake_ip_rule_lines}
     # 4. 通用单标签 NTP 域名、国内补充域名与 cn_domain -> real-ip
     - 'DOMAIN-REGEX,^(time|ntp)\\.[^.]+\\.com$,real-ip'
 {cn_fake_ip_rule_lines}
@@ -848,8 +900,9 @@ dns:
   nameserver-policy:
     # 国际版 Lark 必须排在 rule-set:cn_domain 之前（Mihomo 按声明顺序匹配 policy，覆盖 UDP ResolveUDP / 非 A 查询）
 {lark_nameserver_policy_lines}
-    # Apple 更新 / App Store 国内 CDN 必须排在 rule-set:geolocation_not_cn 之前，确保通过国内 DoH 拿到本机运营商就近 CDN IP
+    # Apple / Microsoft 国内 CDN 必须排在 rule-set:geolocation_not_cn 之前，确保通过国内 DoH 拿到本机运营商就近 CDN IP
 {apple_cn_cdn_nameserver_policy_lines}
+{ms_cn_cdn_nameserver_policy_lines}
     "rule-set:cn_domain":
       - https://223.5.5.5/dns-query
       - https://1.12.12.12/dns-query
@@ -1007,15 +1060,20 @@ rules:
 
 {LARK_MAC_RULES}
 
+{TEAMS_MEETING_RULES}
+
 {apple_cn_cdn_mac_rules}
+
+{ms_cn_cdn_mac_rules}
 
 {cn_direct_supplement_rules}
   - RULE-SET,cn_domain,DIRECT
   - RULE-SET,cn_ip,DIRECT,no-resolve
   # 放行中国大陆原生 IPv6（抖音等 HTTPDNS 2409::/16），但显式丢弃一切海外 IPv6 防止绕过代理或直连泄漏
   - IP-CIDR6,::/0,REJECT,no-resolve
-  # 国际版 Lark 桌面端兜底（承接 Lark Helper (Iron) 会议 ByteRTC 海外裸 IPv4 音视频流及未知 RTC 域名，避免绕去洛杉矶住宅 IP；排在 VAULT 敏感域名与 cn_domain/cn_ip 之后）
+  # 国际版 Lark / Microsoft Teams 桌面端兜底（承接会议裸 IPv4 音视频流及未知 RTC 域名，避免绕去洛杉矶住宅 IP；排在 VAULT 敏感域名与 cn_domain/cn_ip 之后）
   - PROCESS-PATH-REGEX,/Applications/LarkSuite\\.app/,💼 国际办公 (Lark)
+  - PROCESS-PATH-REGEX,/Applications/Microsoft Teams[^/]*\\.app/,💼 国际办公 (Lark)
   # 桌面端与移动端拉齐：其余一切海外未知域名/IP/第三方风控 SDK 全部锁死洛杉矶住宅 IP，杜绝混进机房 IP
   - MATCH,🏦 受保护通道(纯住宅)
 """
@@ -1148,6 +1206,8 @@ rules:
 {STREAMING_RULES}
 
 {LARK_IOS_RULES}
+
+{TEAMS_MEETING_RULES}
 
 {apple_cn_cdn_ios_rules}
 

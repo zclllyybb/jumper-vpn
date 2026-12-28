@@ -411,6 +411,15 @@ rules:
   - DOMAIN-SUFFIX,usttp.larkoffice.com,💼 国际办公 (Lark)
   - DOMAIN-SUFFIX,rtc-us-ttp.com,💼 国际办公 (Lark)
 
+  # Microsoft Teams 会议信令与官方媒体中继段（M365 Endpoint ID 11/12/127；走新加坡让 GeoDNS 落 Azure 新加坡节点，同时覆盖客户端与浏览器开会，不烧住宅配额）
+  - DOMAIN-SUFFIX,teams.microsoft.com,💼 国际办公 (Lark)
+  - DOMAIN-SUFFIX,teams.cloud.microsoft,💼 国际办公 (Lark)
+  - DOMAIN-SUFFIX,teams.live.com,💼 国际办公 (Lark)
+  - DOMAIN-SUFFIX,lync.com,💼 国际办公 (Lark)
+  - DOMAIN-SUFFIX,skype.com,💼 国际办公 (Lark)
+  - IP-CIDR,52.112.0.0/14,💼 国际办公 (Lark),no-resolve
+  - IP-CIDR,52.122.0.0/15,💼 国际办公 (Lark),no-resolve
+
   # Apple 系统更新 / App Store 国内 CDN 直连加速（国内 DoH 就近解析至运营商 CDN，不消耗住宅配额；保留 gdmf/osrecovery 等海外控制接口走默认策略）
   - DOMAIN,updates.cdn-apple.com,DIRECT
   - DOMAIN,updates-http.cdn-apple.com,DIRECT
