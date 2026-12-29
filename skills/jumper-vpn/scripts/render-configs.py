@@ -136,6 +136,21 @@ GOOGLE_MEET_RULES = (
     )
 )
 
+# Zoom official commercial/gov domains (excludes domestic zoom.com.cn which stays in cn_domain -> DIRECT).
+# macOS only: bare-IPv4 UDP 8801-8810 (Zoom MMR media) and zoom.us.app process fallback sit after
+# VAULT/cn_ip/IPv6 REJECT and before MATCH so dynamic AWS/Zoom media IPs need no brittle CIDR list.
+# Intentionally omitted on iOS Stash (no AND/PROCESS rules) to avoid signaling-SG / media-LA hairpin.
+ZOOM_MEETING_DOMAINS = [
+    "zoom.us",
+    "zoom.com",
+    "zoomgov.com",
+]
+
+ZOOM_MEETING_RULES = (
+    "  # Zoom 国际会议 Web/客户端信令与官方静态资源（仅 macOS，配合尾部 UDP 8801-8810 与 zoom.us.app 兜底；国内 zoom.com.cn 仍走 cn_domain 直连）\n"
+    + "\n".join(f"  - DOMAIN-SUFFIX,{d},{LARK_GROUP_NAME}" for d in ZOOM_MEETING_DOMAINS)
+)
+
 # Microsoft desktop static installer CDNs with Mainland China ISP edges (macOS only; login/auth domains stay untouched).
 MS_CN_CDN_EXACT_DOMAINS = [
     "download.microsoft.com",
@@ -788,7 +803,7 @@ def render_all(
     lark_fake_ip_rule_lines = "\n".join(
         [
             f"    - DOMAIN-SUFFIX,{d},fake-ip"
-            for d in (LARK_DOMAINS + TEAMS_MEETING_DOMAINS + GOOGLE_MEET_SUFFIX_DOMAINS)
+            for d in (LARK_DOMAINS + TEAMS_MEETING_DOMAINS + GOOGLE_MEET_SUFFIX_DOMAINS + ZOOM_MEETING_DOMAINS)
         ]
         + [f"    - DOMAIN,{d},fake-ip" for d in GOOGLE_MEET_EXACT_DOMAINS]
     )
@@ -797,7 +812,7 @@ def render_all(
             f'    "+.{d}":\n      - https://223.5.5.5/dns-query\n      - https://1.12.12.12/dns-query'
             if d in LARK_CN_ACCEL_DOMAINS
             else f'    "+.{d}":\n      - "https://1.1.1.1/dns-query#{LARK_GROUP_NAME}"'
-            for d in (LARK_DOMAINS + TEAMS_MEETING_DOMAINS + GOOGLE_MEET_SUFFIX_DOMAINS)
+            for d in (LARK_DOMAINS + TEAMS_MEETING_DOMAINS + GOOGLE_MEET_SUFFIX_DOMAINS + ZOOM_MEETING_DOMAINS)
         ]
         + [
             f'    "{d}":\n      - "https://1.1.1.1/dns-query#{LARK_GROUP_NAME}"'
@@ -922,7 +937,7 @@ dns:
     - DOMAIN-SUFFIX,lan,real-ip
     - DOMAIN-SUFFIX,local,real-ip
     - DOMAIN-SUFFIX,home.arpa,real-ip
-    # 2. 国际版 Lark 显式优先走 fake-ip（压过 cn_domain 与通用 NTP，消除 223.5.5.5 解析与 acc-edge.com CNAME 劫持）
+    # 2. 国际办公与会议域名（Lark / Teams / Google Meet / Zoom）显式优先走 fake-ip（压过 cn_domain 与通用 NTP，消除 223.5.5.5 解析与中间 CNAME 劫持）
 {lark_fake_ip_rule_lines}
     # 3. Apple / Microsoft 国内 CDN 显式走 fake-ip（压过 cn_domain 中 mzstatic.com，屏蔽 *.akadns.net/*.aaplimg.com 等中间 CNAME 被 mDNSResponder 追查后掉进住宅通道）
 {apple_cn_cdn_fake_ip_rule_lines}
@@ -939,7 +954,7 @@ dns:
     - https://223.5.5.5/dns-query
     - https://1.12.12.12/dns-query
   nameserver-policy:
-    # 国际版 Lark 必须排在 rule-set:cn_domain 之前（Mihomo 按声明顺序匹配 policy，覆盖 UDP ResolveUDP / 非 A 查询）
+    # 国际办公与会议域名必须排在 rule-set:cn_domain 之前（Mihomo 按声明顺序匹配 policy，覆盖 UDP ResolveUDP / 非 A 查询）
 {lark_nameserver_policy_lines}
     # Apple / Microsoft 国内 CDN 必须排在 rule-set:geolocation_not_cn 之前，确保通过国内 DoH 拿到本机运营商就近 CDN IP
 {apple_cn_cdn_nameserver_policy_lines}
@@ -1105,6 +1120,8 @@ rules:
 
 {GOOGLE_MEET_RULES}
 
+{ZOOM_MEETING_RULES}
+
 {apple_cn_cdn_mac_rules}
 
 {ms_cn_cdn_mac_rules}
@@ -1114,9 +1131,11 @@ rules:
   - RULE-SET,cn_ip,DIRECT,no-resolve
   # 放行中国大陆原生 IPv6（抖音等 HTTPDNS 2409::/16），但显式丢弃一切海外 IPv6 防止绕过代理或直连泄漏
   - IP-CIDR6,::/0,REJECT,no-resolve
-  # 国际版 Lark / Microsoft Teams 桌面端兜底（承接会议裸 IPv4 音视频流及未知 RTC 域名，避免绕去洛杉矶住宅 IP；排在 VAULT 敏感域名与 cn_domain/cn_ip 之后）
+  # 国际版 Lark / Microsoft Teams / Zoom 桌面端与 Zoom 裸 IPv4 MMR 媒体端口兜底（排在 VAULT 敏感域名、cn_domain/cn_ip 与 IPv6 拦截之后、MATCH 之前）
+  - AND,((NETWORK,UDP),(DST-PORT,8801-8810)),💼 国际办公 (Lark)
   - PROCESS-PATH-REGEX,/Applications/LarkSuite\\.app/,💼 国际办公 (Lark)
   - PROCESS-PATH-REGEX,/Applications/Microsoft Teams[^/]*\\.app/,💼 国际办公 (Lark)
+  - PROCESS-PATH-REGEX,/Applications/zoom\\.us\\.app/,💼 国际办公 (Lark)
   # 桌面端与移动端拉齐：其余一切海外未知域名/IP/第三方风控 SDK 全部锁死洛杉矶住宅 IP，杜绝混进机房 IP
   - MATCH,🏦 受保护通道(纯住宅)
 """
